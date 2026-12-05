@@ -1,22 +1,15 @@
 # SPAF Website — Task List
 
-## Native and CI dependency validation — 9 November 2026
+## Dependency security standard — 5 December 2026
 
-- [x] Recover and retain the matching engine link/extraction reports with verified hashes.
-- [x] Check the linked zlib API prerequisites and exercise real normal, encrypted,
-  signature-bearing and malformed PDFs through the existing worker.
-- [x] Enforce the complete reviewed SDK/source receipt and zlib version at the build boundary;
-  prove the new regressions fail with the former checker.
-- [x] Update CodeQL's main/post bundle to the verified 4.39.3 pin and review remaining
-  checkout/setup-node/upload-artifact dependency exposure.
-- [x] Replace the remaining inline password example with the hidden-input helper.
+Implemented on the local adoption branch. [The README](../README.md#dependency-maintenance)
+points to the shared standard and describes the retained PDF build and tests.
+Hosted checks, branch rules and Cloudflare's deployment gate await verification.
 
-The [README record](../README.md#native-and-ci-dependency-validation--9-november-2026)
-owns evidence and exact limits. Full CodeQL native inventory, native memory safety
-and reproducible toolchain evidence are not claimed. Next bounded maintenance is
-a reviewed zlib-only refresh or patched upstream action release. Keep zero-cost
-Cloudflare and KV unchanged; **leave Resend unverified**. Publication is tracked by
-the checks/PR for this revision, separately from these implementation assertions.
+Before merging, remove the retired `Dependency security` requirement from the
+main branch rules and confirm `Quality / Code and tests` is required. The
+28 October record listed both checks and `CodeQL / Analyze JavaScript and TypeScript`
+as required. Verify Dependabot and auto-merge settings in the same pass.
 
 ## PDF cover safety — 9 November 2026
 
@@ -56,117 +49,25 @@ Local main was synchronized and the merged local/remote branch removed; existing
 untracked conflict copies were preserved. Public build receipts on both configured
 domains returned the exact merge SHA and Node 24.22.1. README owns the deployment
 evidence and the distinction from production interaction testing. Credentials, Cloudflare settings and KV
-architecture remain unchanged. The broader audit's runtime/native/deployment gaps
-remain separate from these completed fixes.
+architecture remain unchanged.
 
-## Vulnerability monitoring — 27 October 2026
+## PDF compression and frontend updates — October 2026
 
-Audited dependency baseline `4a847af` has zero live npm advisories; OSV independently reports
-zero matches for 528 unique locked package/version pairs. The October Undici fixes
-are already present through Wrangler 4.153.0. Recent Vite fixes and inspected
-Keyv/cacheable poisoned-version exclusions are recorded in the
-[maintainer audit](../README.md#vulnerability-review--27-october-2026).
-
-Found: local Node 24.16.0 predates the 21 October security release. Project pins and
-enforced engine minimums now require 24.22.1 (or 26.12.1 within Node 26). After owner
-approval, Volta's global default was upgraded and verified as Node 24.22.1; npm
-12.2.0 remains the default. Cloudflare's deployed build receipt now confirms Node
-24.22.1 on merged remediation revision `0c64c0a`.
-Daily lockfile-only npm audits plus a check for newer Node security releases replace
-the weekly dependency scan. No automatic merging or dependency execution in that job.
-
-Remote checks are already active: the weekly audit caught the issue on 26 October,
-and Quality/CodeQL passed after `4a847af`. Earlier unpublished-pipeline notes below
-are historical. Owner-approved security commit `8246089` is now published.
-[Quality](https://github.com/j0shcd/spafnat/actions/runs/40520509521) passed both
-code/tests and dependency security on that commit;
-[CodeQL](https://github.com/j0shcd/spafnat/actions/runs/40520509928) also passed.
-The first daily scheduled cloud audit passed on 28 October (verified 29 October);
-the [README audit](../README.md#vulnerability-review--27-october-2026) owns run
-identity and the remaining notification-delivery check.
-The existing daily 09:00 local security automation is active and was updated in
-place to cover SPAF's native libraries and monitoring health. It needs the machine
-on/app running; the GitHub checks run independently in the cloud.
-
-Native-engine remediation and Dependabot security grouping merged through
-[PR #6](https://github.com/j0shcd/spafnat/pull/6) into `main` at `0c64c0a`.
-Exact-head and main-branch Quality/CodeQL passed. Cloudflare Pages deployed
-successfully; public build/engine receipts match `0c64c0a`, Node 24.22.1 and the
-reviewed patched WASM hash. The build-only workflow/recipe uses verified source
-archives and a pinned SDK container to produce qpdf 12.4.2 with zlib's exact
-CVE-2026-85091 fix. Its reviewed archive is vendored, integrity-locked, and checked
-at the build boundary; the libjpeg SBOM version is corrected to 9f. The README owns
-the build run, source/patch hashes and binary identity. No other library versions
-changed, and the UI/CSP/worker limits remain unchanged.
-
-Verification: 360 tests and all five checks pass, along with the full dependency
-audit and Functions compilation. A real 11.56 MB PDF becomes 2.77 MB, preserving
-text/forms/link/bookmark; protected/corrupt/unreducible fixtures are refused. The
-same browser worker result passes under production CSP. Native-patch and binary
-identity regressions failed when the safeguards were removed/substituted, then
-passed after restoration. Existing lint warnings remain at eight.
-
-Host runtimes are fixed: Codex 0.161.0 and pnpm 11.5.1 retain their versions and
-now use Node 24.22.1/npm 12.2.0 through Volta; launcher and platform-record checks
-pass. The default Node installation was already patched.
-
-Dependabot now has an explicit compatible security-fix group; ordinary updates
-retain their weekly schedule/cooldown, and nothing auto-merges. Repository-level
-Dependency graph, alerts and security updates were confirmed enabled by the owner
-on 27 October. The connector does not expose those settings; this is owner
-confirmation. Security alert/PR and notification delivery still need observation. Major
-security updates are not ignored. Native library fixes continue through the engine
-build recipe rather than Dependabot.
-
-Vite emits a minimal `build-info.json` receipt; its deployed Node/revision and the
-served engine binary were verified read-only. Cloudflare's plugin appeared but its
-read-only calls returned `Unknown tool`; account settings and the deployment gate
-remain unverified. Browser sign-in was blocked by automatic
-approval review; it was not bypassed.
-
-Next bounded step: observe the first daily cloud invocation and native Dependabot
-security PRs when an advisory applies, verify
-notification delivery and Cloudflare's deployment gate. On 28 October the public
-branch API confirmed `main` protected with all three required GitHub Actions checks
-enforced for everyone. Full protection details remain inaccessible to the connector;
-the owner configured protection directly. No Cloudflare billing, storage or
-production uploads were changed.
-
-## Dependency PR review — 27 October 2026
-
-Compatible PRs [#7](https://github.com/j0shcd/spafnat/pull/7) (React Hook Form
-7.91.0) and [#8](https://github.com/j0shcd/spafnat/pull/8) (Workers types
-5.20261024.1) are integrated into `main`. Their combined clean install passes all
-360 tests, the five gates, full audit, signatures and Functions compilation;
-three additional isolated login-form smoke checks pass without real API calls.
-The canonical README owns the detailed review and compatibility holds.
-
-Major PRs #4/#5 remain open deliberately: retain Node 24 types for the Node 24
-runtime; TypeScript 7 fails installation against the current ESLint peer range.
-Next bounded step: revisit TypeScript 7 when typescript-eslint supports it; review
-Node type majors together with a runtime migration. Do not auto-merge either hold.
-
-## Dependency maintenance — 23 October 2026
-
-Implemented locally: current stable dependency releases, approved Tailwind 4 migration with the existing design preserved, and qpdf 12.4.2 in our disposable worker (`a3247fb`). PDF.js 6 cleans up failed loads (`f5c9e33`); all admin lists now bypass browser HTTP caching after mutations (`a0712e0`). No HEIC decoder, paid converter or Cloudflare limit increase is added.
-
-Verification: clean install, 354 tests, strict typechecks, preflight, lint and build, full dependency audit (zero advisories) and Functions compilation. Real local browser fixtures preserve PDF text/forms/links/bookmarks and the matching cover; rejected/cancelled PDFs send no upload. Engine hashes, PDF cleanup and admin-cache regressions were proven failing with their fixes removed. Eight existing Fast Refresh warnings and the main bundle size warning remain. See [the README](../README.md#dependency-maintenance--23-october-2026) for supported-version holds and memory limits.
-
-Weekly Dependabot PRs, full audits and CodeQL workflows are configured locally (`ac3a065`); no automatic merging. Next bounded step: publish when authorized, verify repository security settings and require the checks/scanning results before merging. Verify Cloudflare's deployment gate separately. No push, deployment or account changes were performed; remote workflow execution and account allowances remain unverified.
-
-Workspace cleanup: all six implementation branches are merged into local `main` and removed. The normal project folder now uses `main`; the extra worktree is archived. No implementation work remains on a separate branch or in an uncommitted file.
+The Tailwind 4 migration preserved the existing design. PDF.js 6 cleans up
+failed loads, and admin lists bypass browser HTTP caching after mutations.
+The disposable qpdf worker preserves PDF text, form fields, links and
+bookmarks. Local browser verification covered successful compression and
+confirmed rejected or cancelled files sent no upload.
 
 ## Historical predeployment review — 22 October 2026
-
-The dependency status below is superseded by the 23 October maintenance record above.
 
 The initial review of `64318de` against `fde1dee` found no introduced compression defects, but blocked deployment because four existing security-audit commits were absent. The owner authorized their integration.
 
 **Integration complete locally:** `a5e2b99`, `4df2764`, `72a7309` and `dea23e3` are included with photo/PDF compression, guide printing and the declined HEIC decision. API and static security policies now share the WebAssembly permission required by PDF compression. The existing policy oracle failed 96 cases before that correction and passed afterward. Three independent GPT-6.1 Sol reviewers at medium effort found no new integration issues across Thermo-Nuclear, Ponytail and Matt Pocock Standards/Spec.
 
-All 338 tests, strict typechecks, preflight and build pass; lint has zero errors and eight existing warnings. Ten isolated local Cloudflare API checks pass. Browser uploads through those handlers reduced the PDF fixture to 3,044,935 bytes and the 48 MP photo to 3,476,141 bytes; PDF text/form/link/bookmark and its linked cover survived, and the small photo stayed byte-for-byte unchanged. The production dependency audit reports zero advisories; the full audit retains seven build-chain entries, none critical. The baseline had 34 entries, including two critical development-tool entries.
+All 338 tests, strict typechecks, preflight and build pass; lint has zero errors and eight existing warnings. Ten isolated local Cloudflare API checks pass. Browser uploads through those handlers reduced the PDF fixture to 3,044,935 bytes and the 48 MP photo to 3,476,141 bytes; PDF text/form/link/bookmark and its linked cover survived, and the small photo stayed byte-for-byte unchanged.
 
-Next bounded step: deploy only when authorized, then verify the deployed revision, security headers and upload/replacement flows. The README owns retained KV concurrency/admin-quota and build-dependency risks. No account-level Cloudflare allowance, production configuration or live revision was verified; no push or deployment was performed. Integration does not establish an account-wide zero-cost guarantee.
+Next bounded step: deploy only when authorized, then verify the deployed revision, security headers and upload/replacement flows. The README owns retained KV concurrency and admin-quota risks. No account-level Cloudflare allowance, production configuration or live revision was verified; no push or deployment was performed. Integration does not establish an account-wide zero-cost guarantee.
 
 ## PDF uploads — October 2026
 
@@ -180,7 +81,7 @@ Feature verification before security integration: all 216 tests passed, includin
 
 A production-build browser run used the production CSP, dummy authentication, real upload handlers and in-memory storage. Cancellation loaded no WASM and wrote nothing. A 7,814,566-byte fixture became a 3,044,935-byte PDF; page count, selectable text, filled form value, link URI and bookmark survived. Concours accepted the equivalent form with an empty signature field; a small PDF remained byte-for-byte unchanged. Signed, password-protected, corrupt and unreducible fixtures made no upload request. No browser warnings/errors or production writes occurred. This verifies fixtures on the desktop browser, not peak memory on older mobile devices. Thermo-nuclear, Ponytail and Matt Pocock Standards/Spec rechecks have no remaining findings; Claude's independent subscription review was unavailable because no subscription login was present.
 
-The user guide adds only the PDF confirmation/help instructions; its existing print-to-PDF option includes them automatically. Scope complete. HEIC support was subsequently declined below. The 23 October pass upgrades qpdf and verifies its build information, binary hashes and protection/resource-boundary tests. No push or deployment requested.
+The user guide adds only the PDF confirmation/help instructions; its existing print-to-PDF option includes them automatically. Scope complete. HEIC support was subsequently declined below. The 23 October pass verified the qpdf protection and resource bounds. No push or deployment requested.
 
 Implementation commits: `ae1015d` (engine and boundary tests) and `91d5a28` (upload confirmation/integration and flow tests), included in local `main` with the security fixes.
 

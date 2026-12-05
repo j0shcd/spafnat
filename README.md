@@ -33,11 +33,9 @@ migration is authorized. All public and administrative content is in French.
 
 ## Development and verification
 
-Use Node 24 LTS, at least 24.22.3, and npm 10 or newer; `.nvmrc` and
-`.node-version` pin the reviewed security baseline. `npm ci --ignore-scripts` installs the pinned lockfile
-without package lifecycle scripts. `.npmrc` enforces supported engines and disables
-dependency lifecycle scripts by default. The manifest also permits Node 26.12.1
-or later within Node 26; unreviewed future majors are excluded.
+Use Node 24 LTS (see `.nvmrc` or `.node-version`) and npm 10 or newer.
+`npm ci --ignore-scripts` installs the pinned lockfile. `.npmrc` enforces supported
+engines and disables dependency lifecycle scripts by default.
 On an iCloud-synced machine, install outside the synced tree and move the finished
 `node_modules` into place if conflict copies appear. Do not delete Git index
 conflict copies as part of dependency repair.
@@ -45,7 +43,6 @@ conflict copies as part of dependency repair.
 ```sh
 npm ci --ignore-scripts
 npm run check                  # all five checks below; at most eight lint warnings
-npm run audit:deps             # full tree, including build tools; fails on any advisory
 npm run dev                    # frontend at localhost:8080
 npm run preflight              # Cloudflare compatibility
 npm run typecheck              # strict frontend, Vite config and Functions
@@ -145,7 +142,7 @@ local invalidation does not promise immediate cross-device updates.
 
 Commits `002aae6` (bounded PDF cover work) and `3c5813b` (safe password setup)
 merged through [PR #20](https://github.com/j0shcd/spafnat/pull/20) as `f857e49`.
-The PR and exact merge passed code/tests, dependency security and CodeQL:
+The PR and exact merge passed Quality and CodeQL:
 [main Quality](https://github.com/j0shcd/spafnat/actions/runs/42606778280),
 [main CodeQL](https://github.com/j0shcd/spafnat/actions/runs/42606778317).
 Local verification passed all five checks and 395 tests with eight existing lint
@@ -166,91 +163,9 @@ behavior, credentials and Cloudflare settings are unchanged. Historical audit ga
 release. The merged branch was deleted locally and remotely; pre-existing
 untracked files were preserved.
 
-12 November 2026 local security candidate: runtime pins/floors now require the
-November security patches (Node 24.22.3; already supported 22/26 lines use
-22.23.5/26.13.1). No supported major was added or global default changed. The
-official Node release fixes high-severity HTTP/2 and TLS issues; application
-reachability and managed-provider patch status remain separate. Verification
-uses a checksum-verified disposable official runtime. Publication/hosting and
-actual selected runtime require separate verification; this candidate is local.
-Evidence: /Users/josh/Documents/Codex/2026-10-27/new-chat/work/monitor-20261112.
-
-## Native and CI dependency validation — 9 November 2026
-
-This focused follow-up preserves Cloudflare Pages, KV, private R2 and the existing
-engine bytes. Resend configuration remains intentionally unverified at the owner's
-request. It does not establish complete native memory safety or a clean CI supply chain.
-
-**Native evidence recovered:** the original
-[engine build](https://github.com/j0shcd/spafnat/actions/runs/40523551893) still
-retained its link map, extraction report and ownership manifest. The downloaded
-ZIP and all four entries were checked against GitHub/build-log hashes; its engine
-archive exactly matches the vendored package. The three reports now survive
-workflow-artifact expiry in
-[`vendor/spaf-qpdf-engine-12.4.2-spaf.1-evidence.zip`](vendor/spaf-qpdf-engine-12.4.2-spaf.1-evidence.zip).
-The adjacent [evidence record](vendor/spaf-qpdf-engine-12.4.2-spaf.1-evidence.json)
-binds their hashes to the engine, source inputs and unsigned build receipt. These
-review files are not emitted to Cloudflare.
-
-The extraction report ties `Pl_Flate.cc.o` to the verified workspace's `libz.a`.
-The map omits `inflateGetDictionary`, `inflateSync`, both prime APIs, `inflateBack`
-and the inspected gzip APIs. It retains `deflateResetKeep`; the inspected
-[qpdf path](https://github.com/qpdf/qpdf/blob/v12.4.2/libqpdf/Pl_Flate.cc)
-uses initialization, ordinary inflate/deflate and stream end, without the vulnerable
-midstream reset sequence. Initialization does reach reset logic internally.
-Symbol membership is not a complete call graph, and optimization can inline code.
-[Zlib 1.4](https://www.zlib.net/) includes additional security fixes beyond the
-installed 1.3.2 backport; it is not claimed installed or universally irrelevant.
-A future refresh must retain reviewed hashes, licenses, receipts and real PDF
-protection fixtures. No specific applicable JPEG 9f defect was established.
-
-The build boundary now rejects substituted SDK/image/source receipts and a missing
-or misreported zlib version, in addition to patch and runtime-byte checks. Six
-regressions failed with the old checker restored in a disposable copy. Small real
-worker fixtures reduced a 198,165-byte PDF to 60,641 bytes using native JPEG
-recompression, preserving one page, text, a form value, link and bookmark.
-Encrypted and signature-bearing fixtures were refused; malformed input was
-unreadable. These checks use the actual worker and hash-verified WASM, not a browser
-or a new peak-memory test. The explicit owner-approved sandbox exception replaces
-an unavailable OS hard-memory cap with per-check heap/WASM bounds; networking and
-host writes remain restricted. Earlier browser/CSP evidence remains separate.
-
-**CI action inventory:** CodeQL init/analyze now pin
-[`v4.39.3` at `33d7b85`](https://github.com/github/codeql-action/releases/tag/v4.39.3).
-The shipped shared bundle was hashed and inspected, including all main/post entry
-wrappers. It contains Undici 7.30.1, minimatch 11.0.2 and patched brace-expansion
-branches. Its remaining minimatch 10.2.5 caller uses default optimization level 1;
-the [current advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249) requires
-level 2 or higher. This is retained affected-version inventory, not a claim of no
-advisories. Project npm overrides cannot patch separately downloaded actions.
-
-| Action, latest release checked | Retained dependencies and inspected exposure |
-| --- | --- |
-| checkout 7.0.1 | Undici 6.27.0 remains. No lower-trust control of the inspected GitHub response destination was established. |
-| setup-node 7.1.0 | Undici 6.29.0 and minimatch 10.2.6 remain. Main GitHub API fetch uses Undici; post cache upload uses native HTTP, with Undici used for its proxy agent. Glob calls use `nobrace` and default optimization level 1. |
-| upload-artifact 7.0.2 | Older Undici/minimatch/brace branches remain. This repository supplies a fixed output directory and runs it only in the manual/dedicated-branch engine build. |
-
-Those three pins already match their latest releases; no patched upstream-main
-replacement was available. The inspected
-[Undici advisory](https://github.com/advisories/GHSA-xjj6-f33q-929c) requires an
-affected fetch path and malicious response behavior. No such response control was
-demonstrated here. Recheck upstream patched releases before changing pins; do not
-silently suppress advisories or describe these bundles as fully clear.
-
-The existing hosted CodeQL job independently reported CLI 2.27.4 and extractor
-Node 24.22.2; the action update is not credited with installing a newer CLI.
-Runner 2.338.2's source packaging pins action Node 24.22.1, a different runtime.
-Public release metadata does not expose a complete CodeQL evaluator/native SBOM;
-the actual JRE/shared-library inventory and downloaded-byte attestation remain
-unverified. Published JRE release notes are a baseline, not observed execution.
-The older build also did not print exact Clang/LLVM/linker versions, and mutable
-apt inputs prevent a reproducible-toolchain claim.
-
-The leftover password JSDoc example now invokes the hidden-input helper. The next
-bounded dependency work is an approved zlib-only engine refresh or a patched
-upstream action release; neither needs a storage migration, paid service or Resend
-access. Full verification and publication status belong to the checks/PR for the
-revision containing this record; historical release snapshots below remain dated.
+In November's local engine verification, the worker reduced a 198,165-byte PDF
+to 60,641 bytes and preserved its page, text, form value, link and bookmark.
+It refused encrypted, signature-bearing and malformed fixtures.
 
 ## Maintainability and security audit, 22 October 2026
 
@@ -280,7 +195,6 @@ zero operating cost remains a hard constraint.
 | P2 | Object-prototype names such as `constructor` pass concours category checks. | Fixed with one shared own-property category validator at every endpoint. |
 | P2 | API responses lack the static security-header policy. | Fixed centrally, with a discovered-route contract test and no-store auth/admin responses. |
 | P2 | Default contact policy trusts unrelated `*.pages.dev` origins and excludes the actual production domain. | Fixed: defaults permit SPAF domains and its own previews. Explicit allowlists still take priority; Origin is not bot authentication. |
-| Security | Dependency audit reports 34 affected package entries, including two critical development-tool entries. | Compatible updates removed most entries; the 23 October migration below removes the remaining seven. The full audit now reports zero. |
 | Maintainability | Domain models are independently declared in multiple consumers; normal typecheck does not inspect frontend source. | Reused canonical models and made the normal check compile strict frontend source, Vite configuration and Functions. |
 
 ### Matt Pocock: Standards
@@ -312,10 +226,6 @@ Standards: **1 retained finding**. Spec: **4 findings fixed**.
 - **Admin quotas:** the documented all-writes throttling target is not met. A valid
   admin token can generate repeated storage operations. No additional account
   rules were installed, and their availability/entitlements were not verified.
-- **Build dependencies:** the seven remaining Tailwind 3 audit entries were
-  removed in the approved Tailwind 4 migration on 23 October. The full audit,
-  including development tools, now reports zero advisories. See the current
-  maintenance status below; the older verification snapshots are historical.
 - **Deployment evidence:** production bindings, permissions, secrets, billing,
   remote archive contents, deployed revision and deployed headers were not audited.
   No production data, mail, accounts or infrastructure were changed. The existing
@@ -352,9 +262,7 @@ destination validation, full-size multipart uploads, cover replacement, filename
 collisions and canonical concours reads. A browser run through those handlers
 reduced a 7,814,566-byte PDF to 3,044,935 bytes with text, form, link, bookmark and
 linked cover preserved; a 55,323,807-byte photo became a 3,476,141-byte JPEG,
-and a small photo remained unchanged. The production dependency audit reports
-zero advisories; at that snapshot the full audit retained seven build-chain
-entries, since resolved by the dependency maintenance pass below.
+and a small photo remained unchanged.
 
 Next bounded step: release local `main` through the existing Cloudflare process
 when authorized, then verify the deployed revision, headers, admin file
@@ -364,329 +272,25 @@ no decoder dependency or implementation remains. See [the task list](project-not
 for release status and [maintenance guidance](user_guides/MAINTENANCE.md) for
 operational instructions.
 
-## Dependency maintenance — 23 October 2026
+## Dependency maintenance
 
-**Implemented locally; not pushed or deployed.** Direct dependencies are pinned to
-current stable releases checked against npm. React 19, Tailwind 4, Vite 8, ESLint 10,
-Vitest 5 and PDF.js 6 replace their older major versions. The Tailwind migration
-retains the existing design, with desktop/mobile browser checks. Two intentional
-version constraints remain: TypeScript 6.0.3 satisfies typescript-eslint's current
-`<6.1` peer range; `@types/node` 24 follows the Node 24 runtime rather than Node 26.
-Recheck both constraints during updates; do not force incompatible versions.
+Dependency updates follow [the shared standard](https://github.com/j0shcd/agent-setup/blob/main/skills/env-guardian/references/dependency-security.md).
 
-PDF reduction now uses **qpdf 12.4.2**, from pinned `@wasm-zoo/qpdf@0.1.1`.
-A build-time bridge imports the raw engine into our disposable worker; the package's
-browser SDK is not used. Reviewed JavaScript and WASM hashes are verified by
-`scripts/qpdf-vite-plugin.ts`; an unexpected change fails the build. The browser
-loads only static, self-hosted assets after confirmation, with no Blob worker,
-JavaScript eval, paid service or added CSP permission. Notices, engine build
-information, provenance and SBOM ship under `/pdf-engine/`. The lazy worker/WASM
-assets total about 2.24 MB before transfer compression. The 50 MiB input, 30-second
-deadline and 4 MiB output bounds remain; the new engine copies input into its
-filesystem. Its 512 MiB WASM memory maximum is not a total browser memory guarantee.
-Older mobile-device peak memory remains unverified.
+Keep TypeScript within typescript-eslint's peer range and match `@types/node`
+to the Node 24 runtime. Review both constraints when considering major updates.
+Use `npm run check` and exercise the affected product flows locally.
+The check allows the eight existing Fast Refresh warnings. The React hooks
+linter defers `set-state-in-effect` for the existing fetch and subscription effects.
 
-Verification: a clean install, all five checks, the full dependency audit and
-Cloudflare Functions compilation pass. There are 354 passing tests. Regression
-checks reject tampered engine assets, clean up failed PDF.js loads, and enforce
-fresh admin lists; deliberately restoring each defect made its tests fail.
-A local Cloudflare browser run under the production CSP compressed the large PDF
-fixture to 3,044,935 bytes, preserved text/form/link/bookmark and generated its
-matching cover. Cancel, signed, encrypted, corrupt and unreducible cases sent no
-upload. The concours list refreshed immediately after a real local upload. A 48 MP photo
-became a 3,476,141-byte JPEG; small photo/PDF fixtures stayed byte-for-byte unchanged.
-No production data or credentials were used. Eight existing Fast Refresh
-lint warnings and the main JavaScript bundle warning (about 753 kB) remain;
-these are development/performance warnings, not dependency advisories. The hooks
-linter's `set-state-in-effect` rule is explicitly deferred for the existing
-fetch/subscription effects; its other recommended checks run.
+`Quality / Code and tests` runs the five project checks and compiles Cloudflare
+Functions. CodeQL scans JavaScript and TypeScript. Cloudflare Pages deploys
+through its Git integration. Vite emits `build-info.json` with the build Node
+version and revision from `CF_PAGES_COMMIT_SHA` or `GITHUB_SHA`.
 
-### Update and security pipeline
+Vendored WASM package `@spaf/qpdf-engine@12.4.2-spaf.1` uses upstream [qpdf 12.4.2](https://github.com/qpdf/qpdf/tree/v12.4.2), [zlib 1.3.2 with backport](https://github.com/madler/zlib/commit/df84af25dc1942490e1d1c899a07619152a46148), and [IJG libjpeg 9f](https://ijg.org/).
 
-- `.github/workflows/quality.yml` runs clean installation, all checks and Functions
-  compilation for pull requests and `main`. Its dependency job runs daily at
-  06:17 UTC, on PRs/pushes and manually. It audits the entire lockfile, including
-  development/optional/peer packages, without installing or executing dependency
-  code. Registry/network errors fail the job. CI resolves the latest Node 24.
-- The same job checks the official Node release feed against `.nvmrc` and fails
-  when a newer Node 24 security release exists. npm advisories do not cover Node's
-  bundled runtime libraries. Review each new security baseline, then update both
-  runtime pins, manifest/lockfile engines and this guide; verify the runtime used
-  by the developer machine and Cloudflare build separately.
-- `.github/workflows/codeql.yml` runs extended JavaScript/TypeScript security
-  analysis for pull requests, `main` and weekly. Actions use full commit pins,
-  limited permissions and no deployment secrets. Dependabot checks npm and Actions
-  updates weekly, with a three-day cooldown for ordinary npm releases and coupled
-  major upgrade groups. No automatic merging is configured.
-
-GitHub's native [Dependabot alerts](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-alerts)
-and [npm malware alerts](https://docs.github.com/en/code-security/concepts/supply-chain-security/malware-alerts)
-complement the daily audit, subject to repository settings and advisory coverage.
-They are not proof that an installed machine is clean. SHA-pinned Actions need
-upstream advisory review as well: Dependabot vulnerability alerts do not currently
-cover Actions pinned only by SHA. Keep the SHA pins rather than weakening them.
-[Scheduled workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
-can be delayed and are disabled after 60 days of inactivity in a public repository.
-Native alerts remain the independent advisory-triggered layer. Check the Actions
-page at least monthly and after a quiet period; re-enable dormant schedules.
-
-Use standard GitHub-hosted Linux runners for this public repository; these are
-[free for public repositories](https://docs.github.com/en/actions/concepts/billing-and-usage).
-No extra vendor, Cloudflare workload or repository write token is added. Renovate
-would duplicate the updater and add another app; OSV is useful as an independent
-audit cross-check; Scorecard assesses repository practices rather than package
-exposure. Keep the existing GitHub/npm setup. For each update, review release notes,
-run `npm run check` and `npm run audit:deps`, and exercise affected flows locally.
-Engine upgrades also require provenance/notices, hash-pin review and real PDF
-protection fixtures. Never suppress advisories or run `npm audit fix --force`.
-
-### Vulnerability review — 27 October 2026
-
-Scope: dependency baseline `4a847af`, all locked npm production/build/test/optional
-packages, workflow actions and the Node runtime; recent upstream advisories from
-29 September through 27 October, plus older relevant supply-chain incidents.
-This is a dependency/exposure assessment, not a penetration test or host forensics.
-
-- Live npm audit: **zero advisories**, including build tools (532 package nodes in
-  npm's summary). Independent OSV query: **zero flagged versions** across all 528
-  unique locked npm name/version pairs. Both are time-limited database results.
-- **Node runtime fixed:** at audit start this machine reported 24.16.0, before the
-  [21 October security release](https://nodejs.org/en/blog/vulnerability/october-2026-security-releases).
-  The [24.22.1 fixes](https://nodejs.org/en/blog/release/v24.22.1) include DNS NUL
-  truncation (CVE-2026-105482), TLS validation (CVE-2026-105483, CVE-2026-106069,
-  CVE-2026-106072), Brotli memory corruption/RCE (CVE-2026-111497), HTTP response
-  confusion (CVE-2026-105481), snapshot randomness (CVE-2026-106074) and permission
-  checks (CVE-2026-106073), plus bundled library/root-certificate updates. These
-  concern developer/build tooling here: production Functions run on Cloudflare
-  Workers, not a Node server. No exploit or compromise was demonstrated. Runtime
-  floors/pins are raised to 24.22.1 (or 26.12.1 on Node 26). After approval,
-  `volta install node@24.22.1` updated the global default; `node --version` and
-  `volta which node` confirm it. Cloudflare's build runtime remains unverified.
-- **Undici already fixed:** Wrangler 4.153.0 in `4a847af` resolves the tooling
-  chain to Undici 7.30.1 and 8.12.3, meeting the
-  [15 October patched versions](https://github.com/nodejs/undici/releases/tag/v8.12.2).
-  No application import of Undici was found; the separate Node-bundled copy still
-  requires the runtime upgrade above.
-- **Vite already fixed:** 8.3.5 is beyond the affected 8.3.0–8.3.2 range in the
-  [6 October advisories](https://github.com/vitejs/vite/security/advisories).
-  The 21 October v6-only query bypass affects 6.4.4, which is absent. These are
-  development-server issues; the production site serves built assets.
-- React 19.3.1/Router 7.18.4 and PDF.js 6.4.299 have no matched current advisory.
-  This app uses client-side React, without `react-server-dom-*`, SSR or RSC
-  handlers; the [RSC vulnerability family](https://react.dev/blog/2025/12/11/denial-of-service-and-source-code-exposure-in-react-server-components)
-  has no installed target. PDF.js exceeds the
-  [6.2.108 security fix](https://github.com/mozilla/pdf.js/security/advisories/GHSA-hq66-cqwq-w95j).
-- **Known poisoned package versions absent:** compared the installed lockfile to
-  the [Keyv/cacheable incident's published versions](https://www.aikido.dev/blog/keyv-and-friends-compromised-in-npm-supply-chain-attack).
-  Present versions are keyv 5.6.0, flat-cache 6.1.23, file-entry-cache 11.1.5,
-  cacheable 2.5.0, @cacheable/memory 2.2.0 and @cacheable/utils 2.5.0; none equal
-  the reported poisoned versions. No unnecessary library upgrade was made solely
-  to claim a change. Lockfile/advisory checks cannot exclude historical exposure,
-  unknown malware or credentials stolen outside this checkout.
-- **Vitest already fixed:** @vitest/ui and @vitest/mocker are 5.0.5. This
-  includes the 21 October fixes for development-server file disclosure
-  ([CVE-2026-112948](https://github.com/vitest-dev/vitest/security/advisories/GHSA-p458-7748-mcp3)),
-  mock-registration injection (CVE-2026-112949) and Windows traversal
-  (CVE-2026-112950). None require a further update of this lockfile.
-- **Embedded zlib fixed in merged [PR #6](https://github.com/j0shcd/spafnat/pull/6):**
-  the original @wasm-zoo/qpdf 0.1.1 engine declared unpatched zlib 1.3.2, affected
-  by CVE-2026-85091. It is replaced by the repository-owned
-  `@spaf/qpdf-engine@12.4.2-spaf.1` archive in `vendor/`, keeping qpdf 12.4.2,
-  libjpeg 9f, native crypto and the existing worker API/CSP/resource limits.
-  [Build 40523551893](https://github.com/j0shcd/spafnat/actions/runs/40523551893)
-  compiled verified source archives with the exact
-  [upstream fix](https://github.com/madler/zlib/commit/df84af25dc1942490e1d1c899a07619152a46148)
-  in the digest-pinned Emscripten 6.0.8 SDK. The 710,651-byte vendored archive has
-  SHA-256 `32e2019c575b512b7127585532a6c2a9a24e763213c479f50537ed13427e3a77`;
-  the reviewed WASM SHA-256 is
-  `c15716e69adfa3d3aab74e30c95b5aa5fac69ecd45dc1103efad5fd13b8de176`.
-  No other locked library versions changed. The bridge verifies runtime hashes,
-  the patch receipt and native inventory before bundling. Missing patch metadata,
-  inconsistent codec versions or hashes, and the previous engine binary fail its
-  boundary tests. The incorrect upstream libjpeg SBOM version is corrected to 9f.
-  Build receipts are explicitly unsigned; they are not represented as SLSA
-  attestations. Each rebuilt binary still needs hash/provenance/license review.
-- **Rebuilding and native monitoring:** `.github/workflows/pdf-engine.yml` runs
-  manually or on the dedicated build branch, using `scripts/build-pdf-engine.sh`.
-  It uses a fresh container/output directory, refuses host execution or existing
-  output, verifies source/patch digests, and emits review artifacts with link maps
-  and a file ownership manifest. It has read-only repository permissions and no
-  deployment secrets; it never installs, publishes or deploys its output. Keep
-  the reviewed archive in Git because workflow artifacts expire. Rebuild inputs
-  are pinned, but byte-for-byte reproduction of a later run is not claimed.
-  Dependabot/npm audit do not patch or fully scan embedded native code; continue
-  upstream qpdf/zlib/libjpeg monitoring and run real PDF fixtures for every engine
-  update. No new specific applicable qpdf/libjpeg CVE was found in the reviewed
-  primary sources.
-
-**Public deployment evidence before remediation:** read-only requests to spafnat.com returned 200;
-the deployed main JavaScript, CSS and `/pdf-engine/BUILDINFO.txt` matched the clean
-local build byte-for-byte by SHA-256. The embedded zlib finding therefore also
-applies to the publicly shipped engine inventory. This does not establish the
-production Functions revision, Cloudflare settings or runtime account configuration.
-
-**Remote evidence, checked 27 October:** the repository is public. The baseline
-was `4a847af`; the owner then authorized publishing security commit `8246089`.
-Both security workflows are active. On that exact commit,
-[Quality](https://github.com/j0shcd/spafnat/actions/runs/40520509521) passed both
-`Code and tests` and `Dependency security`, and
-[CodeQL](https://github.com/j0shcd/spafnat/actions/runs/40520509928) passed. The daily
-06:17 UTC dependency/Node scan is published on the default branch. Its first
-daily [scheduled run](https://github.com/j0shcd/spafnat/actions/runs/40690985390)
-was verified on 29 October: the dependency-security job passed at revision
-`2df6ec59148d798a4dd0ee6d9455bddae25fffd7`, with event `schedule` on 28 October.
-It started at 12:49 UTC; the code/test job was correctly skipped for the audit-only
-schedule. Failure-notification delivery remains unverified.
-On 2 November, the [daily scan](https://github.com/j0shcd/spafnat/actions/runs/41310482058)
-and [Dependabot Quality run](https://github.com/j0shcd/spafnat/actions/runs/41401193118)
-failed the dependency audit. The latter passed code/tests and Functions compilation.
-The audit reproduced locally with 12 moderate findings, all traced to
-[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)
-in `minimatch` 10.2.6. A temporary npm override pins `minimatch` to patched
-11.0.1 across ESLint, config-array and typescript-estree; the lockfile also adds
-its nonrecursive matcher dependency. These are development dependencies.
-Local verification passed `npm run check` (including the existing eight lint
-warnings), the zero-advisory audit and Cloudflare Functions compilation.
-The existing audit is the regression gate: it failed before the dependency
-change and passed afterward. No audit threshold or workflow was relaxed.
-[PR #13](https://github.com/j0shcd/spafnat/pull/13) merged as `828d73d` on
-2 November. On exact head `222e4a3`, hosted
-[Quality](https://github.com/j0shcd/spafnat/actions/runs/41471513727) passed
-code/tests and dependency security, and
-[CodeQL](https://github.com/j0shcd/spafnat/actions/runs/41471513753) passed.
-The merged commit also passed code/tests, dependency security, CodeQL analysis
-and Cloudflare Pages. Production runtime behavior was not exercised. The merged fix branch was deleted and local
-main synchronized. Remove the override
-when all three upstream consumers support a patched release without it, then
-repeat the audit and full checks.
-The unauthenticated API rate limit was respected; the completed run summaries were
-verified through the public Actions page. The weekly dependency run
-[failed on 26 October](https://github.com/j0shcd/spafnat/actions/runs/40327528245)
-before the Wrangler fix; the subsequent
-[Quality run passed](https://github.com/j0shcd/spafnat/actions/runs/40362000332), as did
-[CodeQL](https://github.com/j0shcd/spafnat/actions/runs/40362000394). This supersedes
-older notes that the pipeline was unpublished. A successful CodeQL run proves
-analysis/upload execution, not an empty alert list. Dependency graph, native alert
-settings and notification delivery require account access. The owner confirmed
-Dependency graph, Dependabot alerts and security updates enabled on 27 October;
-this is owner confirmation, not API verification or proof of notification delivery.
-Open Dependabot PRs for TypeScript 7 and @types/node 26 are ordinary major updates, not evidence of unpatched CVEs; keep the documented
-compatibility holds until reviewed.
-
-**Active local follow-up:** the existing daily 09:00 security-monitor automation
-was updated in place to include SPAF's npm/runtime/Actions and embedded native
-libraries, the patched native-engine baseline and failed/dormant cloud monitoring. It
-reports meaningful changes and required action, without repeating unchanged
-findings. The existing cross-project/Homebrew work and schedule were preserved.
-It requires the computer on and app running for local-file work, per the
-[scheduled-task documentation](https://learn.chatgpt.com/docs/automations?surface=app);
-it complements the independent GitHub cloud checks. Notification delivery and its
-next unattended run remain to be observed.
-
-**Verification:** clean temporary installation with lifecycle scripts disabled;
-preflight, strict typechecks, lint (eight existing warnings), all 354 tests,
-production build and Cloudflare Functions compilation passed. Registry signature
-verification passed for all 423 installed packages; 213 also had verified
-attestations. Signatures attest origin/integrity, not absence of malicious code.
-After the initial checks on the existing runtime, the official Node 24.22.1
-archive was downloaded and verified against its official SHA-256 before execution.
-A second clean install (without an engine override) and all five checks passed on
-Node 24.22.1/npm 11.19.1. The global Volta default was then upgraded to Node
-24.22.1, with the existing npm 12.2.0 default retained. The actual workflow guard
-also passed against the live Node release feed and seven fixture cases
-(current/stale/new security release, invalid pin, empty feed, HTTP failure and
-inconsistent runtime pins). Removing its stale-version guard made the regression
-fail. An npm install fixture rejected Node 24.16.0; restoring the old engine range
-made the same rejection assertion fail. The live lockfile-only audit passed.
-No tracked application tests were changed for this configuration-only work.
-
-**Tool-specific runtimes fixed:** reinstalling the same Codex 0.161.0 and pnpm
-11.5.1 versions through Volta rebound both to Node 24.22.1/npm 12.2.0.
-`volta list --default`, their installed platform records and successful version
-commands confirm the change. The default Node upgrade alone had not changed them.
-
-**Remediation verification:** all 360 tests and required checks pass after a clean
-install; the full lockfile audit and Functions compilation pass. The real worker
-reduced an 11,558,019-byte PDF to 2,770,849 bytes. Independent extraction preserved
-one page, selectable text, a filled form value, link and bookmark; rendered output
-was inspected. Signed, encrypted, corrupt and unreducible fixtures were refused,
-and original fixture hashes were unchanged. The real browser worker produced the
-same output under the existing production CSP. Removing the native-patch guard or
-substituting the previous WASM made the new boundary regressions fail; restoring
-both passed. Eight existing lint warnings remain. These fixture checks do not
-establish peak memory on older phones.
-
-**Dependency PR review — 27 October:** compatible updates from
-[PR #7](https://github.com/j0shcd/spafnat/pull/7) (React Hook Form 7.91.0) and
-[PR #8](https://github.com/j0shcd/spafnat/pull/8) (Workers types 5.20261024.1) are
-integrated into `main`. Their only additional lockfile entries describe six
-already-bundled optional Tailwind WASI dependencies; no new native engine or
-runtime change is included. Their individual cloud Quality/CodeQL checks passed.
-A fresh combined install passed all 360 tests, the five required checks, full
-audit (zero advisories), Functions compilation and registry signature verification
-(422 registry packages; 212 with attestations). Three isolated login-form smoke
-checks also passed: empty validation, validated submission/navigation and error
-recovery, using mocked authentication without production requests.
-
-[PR #5](https://github.com/j0shcd/spafnat/pull/5) stays open: TypeScript 7.0.2 fails
-`npm ci` with ERESOLVE because typescript-eslint 8.72.0 requires `>=4.8.4 <6.1.0`.
-Do not bypass peer checks; revisit when the ESLint toolchain supports TypeScript 7.
-[PR #4](https://github.com/j0shcd/spafnat/pull/4) stays open: Node 26 types would
-allow APIs unavailable on the pinned Node 24 runtime. Keep types on major 24 until
-a separately reviewed runtime migration. Neither hold represents an unpatched CVE.
-The open major-upgrade branches are active PRs and are excluded from cleanup.
-
-**Dependabot security patches:** compatible minor/patch fixes have a separate
-`security-fixes` group using `applies-to: security-updates`. Major security fixes
-remain individually reviewable; they are not suppressed. The ordinary weekly
-version-update schedule and three-day cooldown remain; GitHub's security updates
-[do not use that cooldown](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-version-updates).
-There is no auto-merge. Configuration is merged into the default branch. The owner
-confirmed Dependency graph, Dependabot alerts and native
-[security updates](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-security-updates)
-enabled in repository Settings → Advanced Security on 27 October. The connected
-GitHub tool currently exposes repository/check APIs but not those settings or personal notifications.
-GitHub accepted `.github/dependabot.yml`, and npm/Actions update jobs started on
-the merged commit. No current advisory requires a security-patch PR, so creation
-and delivery of such a PR have not been exercised.
-
-**Build runtime evidence:** Vite emits `build-info.json` with only the Node
-version and public commit hash (Cloudflare's `CF_PAGES_COMMIT_SHA` or GitHub's
-`GITHUB_SHA`, otherwise null). The public JSON receipt confirms Node 24.22.1 and
-merged revision `0c64c0af04f9f39ccf1ab20cafc9d8d8cb7a6c60`. This complements
-`.nvmrc`, `.node-version` and enforced npm engines. It does not prove account
-bindings, billing or deployment gates. The Cloudflare plugin was
-made visible during this follow-up but its backend returned `Unknown tool` for
-read-only discovery/identity calls; no account verification or changes succeeded.
-
-**Publication:** PR #6 merged into `main` at `0c64c0a`. Its exact head passed
-[Quality](https://github.com/j0shcd/spafnat/actions/runs/40533764369) and
-[CodeQL](https://github.com/j0shcd/spafnat/actions/runs/40533764731) before merge.
-On that main revision,
-[Quality](https://github.com/j0shcd/spafnat/actions/runs/40534447239) and
-[CodeQL](https://github.com/j0shcd/spafnat/actions/runs/40534447226) also passed.
-Cloudflare Pages reported a successful deployment. Public
-[`build-info.json`](https://spafnat.com/build-info.json),
-[`BUILDINFO.txt`](https://spafnat.com/pdf-engine/BUILDINFO.txt), and
-[`manifest.json`](https://spafnat.com/pdf-engine/manifest.json) confirm the revision,
-patched zlib and reviewed engine identity. The actual 2,196,454-byte served WASM
-hashes to `c15716e69adfa3d3aab74e30c95b5aa5fac69ecd45dc1103efad5fd13b8de176`,
-matching the reviewed artifact. This supersedes the old-engine deployment evidence
-above; no production upload or mutation was used for verification.
-
-**Remaining plan:** observe continued daily cloud
-invocations and verify a controlled failure notification. Inspect the native alert
-list when account APIs are available. Set personal security/workflow notifications and
-verify delivery; scheduled failure notifications depend on the schedule actor's
-[notification settings](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs).
-**Merge protection verified on 28 October:** the public branch API reports `main`
-protected, with `Code and tests`, `Dependency security` and
-`Analyze JavaScript and TypeScript` required from GitHub Actions and enforcement
-set to `everyone`. The full protection endpoint returns 403 for this integration,
-so pull-request, up-to-date and bypass details were not independently read back.
-Cloudflare's independent deployment gate still needs verification. The deployed
-build Node version is verified above. Retained KV/admin-quota limitations above are unchanged.
-No production compromise assessment, repository-security/account setting change
-or email send is claimed by this audit. The existing Cloudflare deployment ran
-independently after publication; its public artifact/runtime verification is above.
-The audit/publication outcome is recorded here and in the task list.
+The [PDF engine rebuild workflow](.github/workflows/pdf-engine.yml) builds the
+package. The app loads self-hosted worker and WASM assets after confirmation.
+License notices ship under `/pdf-engine/`. Exercise the PDF protection fixtures
+when changing the engine. See the [maintenance guide](user_guides/MAINTENANCE.md)
+for compression and browser resource limits.
