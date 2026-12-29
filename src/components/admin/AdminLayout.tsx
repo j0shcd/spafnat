@@ -6,7 +6,7 @@
  * Large touch targets (min-h-[44px]) and large fonts (text-lg) for elderly user.
  */
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { FileText, Image, LogOut, Menu, Home, Award, HelpCircle, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -153,7 +153,9 @@ export function AdminLayout() {
 
         {/* Main content */}
         <main className="flex-1 overflow-auto">
-          <Outlet />
+          <Suspense fallback={null}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

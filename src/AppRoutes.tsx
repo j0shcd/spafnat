@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import Historique from "./pages/Historique";
@@ -7,16 +8,30 @@ import Revue from "./pages/Revue";
 import Delegations from "./pages/Delegations";
 import NotFound from "./pages/NotFound";
 import Layout from "./components/Layout";
-import AdminLogin from "./pages/admin/AdminLogin";
 import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminDocuments from "./pages/admin/AdminDocuments";
-import AdminPhotos from "./pages/admin/AdminPhotos";
-import AdminConcours from "./pages/admin/AdminConcours";
-import AdminGuide from "./pages/admin/AdminGuide";
-import AdminDelegations from "./pages/admin/AdminDelegations";
 import { AuthProvider } from "./contexts/AuthContext";
 import { RequireAuth } from "./components/admin/RequireAuth";
 import { AdminLayout } from "./components/admin/AdminLayout";
+
+// A deployment can retire a chunk while an administrator still has the site open.
+function lazyAdmin(load: () => Promise<{ default: React.ComponentType }>) {
+  return lazy(() => load().catch(() => ({
+    default: () => (
+      <div role="alert" className="p-6 text-center">
+        <button className="underline" onClick={() => window.location.reload()}>
+          Une erreur s&apos;est produite. Veuillez réessayer.
+        </button>
+      </div>
+    ),
+  })));
+}
+
+const AdminLogin = lazyAdmin(() => import("./pages/admin/AdminLogin"));
+const AdminDocuments = lazyAdmin(() => import("./pages/admin/AdminDocuments"));
+const AdminPhotos = lazyAdmin(() => import("./pages/admin/AdminPhotos"));
+const AdminConcours = lazyAdmin(() => import("./pages/admin/AdminConcours"));
+const AdminGuide = lazyAdmin(() => import("./pages/admin/AdminGuide"));
+const AdminDelegations = lazyAdmin(() => import("./pages/admin/AdminDelegations"));
 
 /**
  * Application routes - separated from App.tsx for easier testing.
@@ -29,7 +44,13 @@ import { AdminLayout } from "./components/admin/AdminLayout";
 export const AppRoutes = () => (
   <Routes>
     {/* Admin routes — no public Layout, AuthProvider scoped to admin */}
-    <Route path="/admin/login" element={<AuthProvider><AdminLogin /></AuthProvider>} />
+    <Route path="/admin/login" element={
+      <AuthProvider>
+        <Suspense fallback={null}>
+          <AdminLogin />
+        </Suspense>
+      </AuthProvider>
+    } />
     <Route
       path="/admin"
       element={
