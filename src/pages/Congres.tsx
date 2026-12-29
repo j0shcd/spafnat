@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Download, Calendar, MapPin, ChevronLeft, ChevronRight, Image as ImageIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DOCUMENTS } from "@/config/documents";
@@ -55,6 +55,10 @@ const Congres = () => {
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [isLoadingPhotos, setIsLoadingPhotos] = useState(false);
   const [isLoadingYears, setIsLoadingYears] = useState(true);
+  const [yearsFailed, setYearsFailed] = useState(false);
+  const [photosFailed, setPhotosFailed] = useState(false);
+  const [yearsAttempt, retryYears] = useState(0);
+  const [photosAttempt, retryPhotos] = useState(0);
   const [requestedPhotoCount, setRequestedPhotoCount] = useState(0);
   const initialPhotoBatchSize = useMemo(() => getInitialPhotoBatchSize(), []);
 
@@ -63,33 +67,37 @@ const Congres = () => {
 
   // Fetch available years on mount
   useEffect(() => {
+    let active = true;
+    setIsLoadingYears(true);
+    setYearsFailed(false);
     const fetchYears = async () => {
       try {
         const response = await fetch('/api/gallery/years');
-        if (response.ok) {
-          const data = await response.json();
-          const years = data.years || [];
-          setAvailableYears(years);
-          // Set default to most recent year, or null if no years
-          if (years.length > 0) {
-            setSelectedYear(years[0]);
-          }
+        const data = response.ok ? await response.json() : null;
+        if (!active) return;
+        if (!Array.isArray(data?.years) || !data.years.every(Number.isInteger)) {
+          setYearsFailed(true);
+          return;
         }
-      } catch (error) {
-        console.error('Failed to fetch available years:', error);
+        setAvailableYears(data.years);
+        setSelectedYear(data.years[0] ?? null);
+      } catch {
+        if (active) setYearsFailed(true);
       } finally {
-        setIsLoadingYears(false);
+        if (active) setIsLoadingYears(false);
       }
     };
 
-    fetchYears();
-  }, []);
+    void fetchYears();
+    return () => { active = false; };
+  }, [yearsAttempt]);
 
   // Fetch photos when selectedYear changes
   useEffect(() => {
     if (selectedYear === null) return;
     let isMounted = true;
     const targetYear = selectedYear;
+    setPhotosFailed(false);
 
     const cached = getCachedGalleryYear(targetYear);
     if (cached) {
@@ -109,7 +117,7 @@ const Congres = () => {
         setPhotos(data.photos || []);
         prefetchGalleryImages(data.photos.map((photo) => photo.url), initialPhotoBatchSize + 2, 2);
       } else {
-        console.error('Failed to fetch photos:', { year: targetYear });
+        setPhotosFailed(true);
         setPhotos([]);
       }
       setIsLoadingPhotos(false);
@@ -120,7 +128,7 @@ const Congres = () => {
     return () => {
       isMounted = false;
     };
-  }, [selectedYear, initialPhotoBatchSize]);
+  }, [selectedYear, initialPhotoBatchSize, photosAttempt]);
 
   const currentYearPhotos = photos;
 
@@ -157,6 +165,16 @@ const Congres = () => {
       setSelectedPhoto(selectedPhoto + 1);
     }
   };
+
+  const galleryError = (
+    <div role="alert" className="space-y-3 text-center">
+      <p>Impossible de charger les photos.</p>
+      <Button variant="outline" onClick={() => {
+        if (yearsFailed) retryYears(n => n + 1);
+        else retryPhotos(n => n + 1);
+      }}>Réessayer</Button>
+    </div>
+  );
 
   return (
     <>
@@ -244,7 +262,7 @@ const Congres = () => {
                   <Skeleton key={i} className="aspect-square rounded-lg" />
                 ))}
               </div>
-            ) : availableYears.length === 0 ? (
+            ) : yearsFailed ? galleryError : availableYears.length === 0 ? (
               // No years with photos
               <div className="py-16 text-center bg-muted/30 rounded-lg border-2 border-dashed border-muted-foreground/20">
                 <ImageIcon className="h-16 w-16 text-muted-foreground/40 mx-auto mb-4" />
@@ -294,6 +312,8 @@ const Congres = () => {
                         <Skeleton key={i} className="aspect-square rounded-lg" />
                       ))}
                     </div>
+                  ) : photosFailed ? galleryError : currentYearPhotos.length === 0 ? (
+                    <p className="text-center">Aucune photo pour l’année {selectedYear}</p>
                   ) : (
                 // Photo grid (when photos are available)
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -329,7 +349,8 @@ const Congres = () => {
                           </div>
                         </button>
                       </DialogTrigger>
-                      <DialogContent className="max-w-4xl p-6">
+                      <DialogContent className="max-w-4xl max-h-[95dvh] overflow-y-auto p-6 max-sm:px-2">
+                        <DialogTitle className="sr-only">Congrès {selectedYear} - Photo {(selectedPhoto ?? 0) + 1}</DialogTitle>
                         <div className="flex flex-col items-center">
                           {/* Main image - fixed height container to prevent layout shifts */}
                           <div className="w-full h-[70vh] flex items-center justify-center mb-4">
@@ -343,7 +364,7 @@ const Congres = () => {
                           </div>
 
                           {/* Navigation and download controls - fixed position */}
-                          <div className="flex items-center justify-between w-full gap-4">
+                          <div className="flex items-center justify-between w-full gap-4 max-sm:gap-1">
                             <Button
                               variant="outline"
                               size="sm"

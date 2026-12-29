@@ -11,6 +11,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import Congres from '@/pages/Congres';
 import { resetDocumentUrlCacheForTests } from '@/hooks/useDocumentUrl';
@@ -123,23 +124,36 @@ describe('Gallery Integration', () => {
     }, { timeout: 3000 });
   });
 
-  it('shows empty state when years fetch fails', async () => {
-    (global.fetch as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce({
-        ok: false, // HEAD request
-      } as Response)
-      .mockRejectedValueOnce(new Error('Network error')); // Years fetch fails
+  it('distinguishes a failed year request from a successfully empty gallery', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(new Response(null, { status: 404 })) // Registration document
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValueOnce(Response.json({ years: [] }));
 
-    render(
-      <BrowserRouter>
-        <Congres />
-      </BrowserRouter>
-    );
+    render(<BrowserRouter><Congres /></BrowserRouter>);
 
-    // Should show empty state message (graceful degradation)
-    await waitFor(() => {
-      expect(screen.getByText(/photos à venir/i)).toBeInTheDocument();
-    }, { timeout: 3000 });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de charger les photos');
+    expect(screen.queryByText(/photos à venir/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByText(/photos à venir/i)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('retries malformed photo data for the selected year without reloading the years', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({ years: [2026] }))
+      .mockResolvedValueOnce(Response.json({ photos: null }))
+      .mockResolvedValueOnce(Response.json({ photos: [{ key: 'photo.jpg', url: '/photo.jpg' }] }));
+
+    render(<BrowserRouter><Congres /></BrowserRouter>);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByAltText(/congrès 2026 - photo 1/i)).toHaveAttribute('src', '/photo.jpg');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url).slice(1)).toEqual([
+      '/api/gallery/years', '/api/gallery?year=2026', '/api/gallery?year=2026',
+    ]);
   });
 
   it('renders photo grid with multiple photos', async () => {
