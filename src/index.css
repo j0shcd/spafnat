@@ -56,7 +56,7 @@
     --secondary-foreground: 0 0% 98%;
     
     --muted: 30 15% 93%;
-    --muted-foreground: 23 25% 45%;
+    --muted-foreground: 23 25% 41%;
     
     --accent: 8 69% 37%; /* #A32316 dark red */
     --accent-foreground: 0 0% 98%;
@@ -66,7 +66,7 @@
     --artistic-orange: 22 80% 51%; /* #EA591D */
     --artistic-warm-orange: 32 89% 55%; /* #F49924 */
     
-    --destructive: 0 84% 60%;
+    --destructive: 0 84% 46%;
     --destructive-foreground: 0 0% 98%;
     
     --border: 30 15% 88%;
