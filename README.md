@@ -66,6 +66,13 @@ production configuration. Keep `.dev.vars` untracked. Set `ALLOWED_ORIGINS`
 explicitly per deployment; production should use
 `https://spafnat.com,https://www.spafnat.com`.
 
+Before release, use the Pages dashboard to check that private preview URLs
+require sign-in, that preview KV and R2 resources are separate, and that
+preview cannot deliver production mail. Check the production Pages hostname
+as well as both custom domains for equivalent API protections. Record which
+hostnames enforce blocking and which only log requests. A successful static
+build check says nothing about these settings.
+
 ## Local secrets and password setup
 
 Keep `.dev.vars` untracked and use separate Production/Preview credentials.
