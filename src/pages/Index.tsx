@@ -98,6 +98,7 @@ const Index = () => {
 
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitSuccess(false);
     setIsSubmitting(true);
 
     try {
@@ -670,7 +671,7 @@ const Index = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <form onSubmit={handleContactSubmit} className="space-y-4 pt-4">
+                <form onChange={() => setSubmitSuccess(false)} onSubmit={handleContactSubmit} className="space-y-4 pt-4">
                   {/* Honeypot field - hidden from humans, traps bots */}
                   <input
                     type="text"
