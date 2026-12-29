@@ -12,7 +12,7 @@ import { CONTACT_EMAIL } from "@/config/contact";
 import { toast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { useDocumentUrl } from "@/hooks/useDocumentUrl";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { warmRevuePreview } from "@/lib/revuePrefetch";
 
 const VISIT_DAY_STORAGE_KEY = 'spaf_visit_last_utc_day';
@@ -29,7 +29,6 @@ function parseStoredCount(value: string | null): number | null {
 }
 
 const Index = () => {
-  const navigate = useNavigate();
   const [visitorCount, setVisitorCount] = useState<number | null>(null);
   const [formData, setFormData] = useState({
     name: '',
@@ -303,7 +302,7 @@ const Index = () => {
               return (
                 <Card
                   key={index}
-                  className="hover:shadow-lg transition-all duration-300 group cursor-pointer"
+                  className="relative hover:shadow-lg transition-all duration-300 group cursor-pointer"
                   onMouseEnter={activity.link === "/revue" ? () => void warmRevuePreview() : undefined}
                   onTouchStart={activity.link === "/revue" ? () => void warmRevuePreview() : undefined}
                 >
@@ -326,9 +325,11 @@ const Index = () => {
                       onMouseEnter={activity.link === "/revue" ? () => void warmRevuePreview() : undefined}
                       onFocus={activity.link === "/revue" ? () => void warmRevuePreview() : undefined}
                       onTouchStart={activity.link === "/revue" ? () => void warmRevuePreview() : undefined}
-                      onClick={() => navigate(activity.link)}
+                      asChild
                     >
-                      {activity.cta}
+                      <Link to={activity.link} className="after:absolute after:inset-0">
+                        {activity.cta}
+                      </Link>
                     </Button>
                   </CardContent>
                 </Card>
