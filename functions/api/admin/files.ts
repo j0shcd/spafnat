@@ -2,6 +2,7 @@ import { listR2Objects } from '../../lib/r2';
 import type { Env } from '../../env';
 import { jsonResponse } from '../../lib/helpers';
 import { isValidPhotoYear } from '../../lib/file-validation';
+import { CONGRESS_KEY, congressFromMetadata } from '../../../src/config/congress';
 
 /**
  * GET /api/admin/files?type=documents
@@ -56,6 +57,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       lastModified: obj.uploaded.toISOString(),
       url: `/api/media/${obj.key}`,
       originalFilename: obj.customMetadata?.originalFilename || null,
+      ...(obj.key === CONGRESS_KEY && {
+        congress: congressFromMetadata(obj.customMetadata),
+        etag: obj.version || obj.etag,
+      }),
     }));
 
     return jsonResponse({ files, count: files.length });

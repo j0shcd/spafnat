@@ -32,9 +32,11 @@ describe('Gallery Integration', () => {
     try {
       vi.setSystemTime(new Date('2026-09-26T21:59:59Z'));
       vi.mocked(fetch)
-        .mockResolvedValueOnce(new Response(null, { status: 200 }))
+        .mockResolvedValueOnce(Response.json({ congress: { date: '2026-09-26', location: 'Annecy' } }))
         .mockResolvedValueOnce(Response.json({ years: [] }));
       await act(async () => { render(<BrowserRouter><Congres /></BrowserRouter>); });
+      expect(screen.getByText('Annecy')).toBeInTheDocument();
+      expect(screen.getByText('26 Septembre 2026')).toBeInTheDocument();
       expect(screen.getByText('Prochain événement')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Inscription Congrès' })).toBeEnabled();
 
@@ -42,7 +44,7 @@ describe('Gallery Integration', () => {
       expect(screen.getByText('Prochain congrès national')).toBeInTheDocument();
       expect(screen.getByText('Les informations concernant le prochain congrès national de la SPAF seront publiées ici dès qu’elles seront disponibles.')).toBeInTheDocument();
       expect(screen.queryByText('26 Septembre 2026')).not.toBeInTheDocument();
-      expect(screen.queryByText('Villers-sur-Mer')).not.toBeInTheDocument();
+      expect(screen.queryByText('Annecy')).not.toBeInTheDocument();
       expect(screen.getByText(/photos à venir/i)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Inscription/ })).not.toBeInTheDocument();
     } finally {
@@ -66,10 +68,10 @@ describe('Gallery Integration', () => {
       year: '2026',
     };
 
-    // Mock: HEAD request for inscription, years API, gallery API
+    // Mock: Congress details for inscription, years API, gallery API
     (global.fetch as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce({
-        ok: false, // HEAD request for inscription document (not in R2 yet)
+        ok: false, // Congress details for inscription document (not in R2 yet)
       } as Response)
       .mockResolvedValueOnce({
         ok: true,
@@ -105,7 +107,7 @@ describe('Gallery Integration', () => {
   it('shows empty state when no years have photos', async () => {
     (global.fetch as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce({
-        ok: false, // HEAD request
+        ok: false, // Congress details
       } as Response)
       .mockResolvedValueOnce({
         ok: true,
@@ -188,7 +190,7 @@ describe('Gallery Integration', () => {
 
     (global.fetch as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce({
-        ok: false, // HEAD request
+        ok: false, // Congress details
       } as Response)
       .mockResolvedValueOnce({
         ok: true,

@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/
 import { Download, Calendar, MapPin, ChevronLeft, ChevronRight, Image as ImageIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DOCUMENTS } from "@/config/documents";
-import { useDocumentUrl } from "@/hooks/useDocumentUrl";
+import { isCongressUpcoming, parseCongress, type Congress } from "@/config/congress";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import {
   fetchGalleryYear,
@@ -17,12 +17,6 @@ import {
   type GalleryPhoto,
 } from "@/lib/galleryPrefetch";
 
-// End of the event day in Villers-sur-Mer (Paris summer time).
-const congressEnd = new Date('2026-09-26T23:59:59.999+02:00');
-const congressDate = congressEnd.toLocaleDateString('fr-FR', {
-  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris',
-}).replace(/ [a-zéû]/, initial => initial.toUpperCase());
-
 function getInitialPhotoBatchSize(): number {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 8;
   if (window.matchMedia('(min-width: 1024px)').matches) return 8; // 4 columns x 2 rows
@@ -31,23 +25,44 @@ function getInitialPhotoBatchSize(): number {
 }
 
 const Congres = () => {
-  const [archived, setArchived] = useState(() => Date.now() > congressEnd.getTime());
+  const [congress, setCongress] = useState<Congress | null>(null);
   useEffect(() => {
-    if (archived) return;
-    let timer: number;
-    const checkDate = () => {
-      window.clearTimeout(timer);
-      const remaining = congressEnd.getTime() + 1 - Date.now();
-      if (remaining <= 0) setArchived(true);
-      else timer = window.setTimeout(checkDate, Math.min(remaining, 86_400_000));
-    };
-    checkDate();
-    window.addEventListener('focus', checkDate);
+    let pending: AbortController | undefined;
+    async function refresh() {
+      pending?.abort();
+      pending = new AbortController();
+      const { signal } = pending;
+      try {
+        const response = await fetch('/api/congress', { cache: 'no-store', signal });
+        if (!response.ok) return;
+        const event = parseCongress((await response.json()).congress);
+        if (!signal.aborted) setCongress(event && isCongressUpcoming(event) ? event : null);
+      } catch {
+        // Keep the last known event until expiry or the next successful read.
+      }
+    }
+    refresh();
+    window.addEventListener('focus', refresh);
     return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('focus', checkDate);
+      pending?.abort();
+      window.removeEventListener('focus', refresh);
     };
-  }, [archived]);
+  }, []);
+
+  useEffect(() => {
+    if (!congress) return;
+    let timer: number;
+    function checkDate() {
+      if (congress && !isCongressUpcoming(congress)) setCongress(null);
+      else timer = window.setTimeout(checkDate, 60000 - Date.now() % 60000);
+    }
+    checkDate();
+    return () => window.clearTimeout(timer);
+  }, [congress]);
+
+  const congressDate = congress && new Date(congress.date).toLocaleDateString('fr-FR', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  }).replace(/ [a-zéû]/, initial => initial.toUpperCase());
 
   const [availableYears, setAvailableYears] = useState<number[]>([]);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
@@ -61,9 +76,6 @@ const Congres = () => {
   const [photosAttempt, retryPhotos] = useState(0);
   const [requestedPhotoCount, setRequestedPhotoCount] = useState(0);
   const initialPhotoBatchSize = useMemo(() => getInitialPhotoBatchSize(), []);
-
-  // Get R2-aware URL for inscription document
-  const { url: inscriptionUrl, isAvailable: inscriptionAvailable } = useDocumentUrl('inscriptionCongres');
 
   // Fetch available years on mount
   useEffect(() => {
@@ -195,7 +207,7 @@ const Congres = () => {
         {/* Congress event */}
         <Card className="mb-12 bg-gradient-to-r from-accent/10 to-artistic-yellow/10 border-accent/30">
           <CardHeader>
-            {!archived && (
+            {congress && (
               <div className="flex items-center space-x-2 mb-2">
                 <Calendar className="h-5 w-5 text-accent" />
                 <Badge variant="secondary" className="bg-accent text-accent-foreground">
@@ -204,19 +216,19 @@ const Congres = () => {
               </div>
             )}
             <CardTitle className="font-serif-title text-3xl text-primary">
-              {archived ? "Prochain congrès national" : `Congrès National ${congressEnd.getUTCFullYear()}`}
+              {!congress ? "Prochain congrès national" : `Congrès National ${congress.date.slice(0, 4)}`}
             </CardTitle>
             <CardDescription className="font-sans text-lg">
-              {archived
+              {!congress
                 ? "Les informations concernant le prochain congrès national de la SPAF seront publiées ici dès qu’elles seront disponibles."
                 : "L'événement phare de l'année artistique française"}
             </CardDescription>
           </CardHeader>
-          {!archived && (
+          {congress && (
             <CardContent className="font-sans space-y-4">
               <div className="flex items-center space-x-2 text-foreground">
                 <MapPin className="h-4 w-4 text-accent" />
-                <span className="font-medium">Villers-sur-Mer</span>
+                <span className="font-medium">{congress.location}</span>
               </div>
               <div className="flex items-center space-x-2 text-foreground">
                 <Calendar className="h-4 w-4 text-accent" />
@@ -226,19 +238,14 @@ const Congres = () => {
               <Button
                 variant="default"
                 className="bg-accent hover:bg-accent/90 text-accent-foreground flex items-center space-x-2"
-                disabled={!inscriptionAvailable}
                 onClick={() => {
-                  if (inscriptionAvailable && Date.now() <= congressEnd.getTime()) {
-                    window.open(inscriptionUrl, '_blank');
+                  if (isCongressUpcoming(congress)) {
+                    window.open('/api/media' + DOCUMENTS.inscriptionCongres.path, '_blank', 'noopener');
                   }
                 }}
               >
                 <Download className="h-4 w-4" />
-                <span>
-                  {inscriptionAvailable
-                    ? DOCUMENTS.inscriptionCongres.label
-                    : "Inscription - Bientôt disponible"}
-                </span>
+                <span>{DOCUMENTS.inscriptionCongres.label}</span>
               </Button>
             </CardContent>
           )}

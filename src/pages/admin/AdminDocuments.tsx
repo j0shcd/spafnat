@@ -10,6 +10,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Upload, Trash2, FileText, Eye } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
   AlertDialog,
@@ -23,7 +24,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { toast } from '@/hooks/use-toast';
 import { DOCUMENTS } from '@/config/documents';
-import { apiListDocuments, apiUploadDocument, apiDeleteDocument, DocumentFile } from '@/lib/admin-api';
+import { CONGRESS_LOCATION_MAX, isCongressUpcoming, parseCongress, type Congress } from '@/config/congress';
+import { apiListDocuments, apiUploadDocument, apiDeleteDocument, apiUpdateCongress, DocumentFile } from '@/lib/admin-api';
 import { generateRevueCoverFromPdf } from '@/lib/revueCoverGenerator';
 import { compressPdf, PDF_UPLOAD_LIMIT_BYTES } from '@/lib/pdf-compression';
 import { PdfCompressionDialog } from '@/components/admin/PdfCompressionDialog';
@@ -36,9 +38,27 @@ type DocumentStatus = {
   size?: number;
   lastModified?: string;
   originalFilename?: string;
+  congress?: Congress | null;
+  etag?: string;
 };
 
 const REVUE_DOCUMENT_KEY = 'extraitRevue';
+const CONGRESS_DOCUMENT_KEY = 'inscriptionCongres';
+const emptyCongress = { date: '', location: '' };
+
+function DocumentStatusBadge({ doc }: { doc: DocumentStatus }) {
+  let hiddenReason = '';
+  if (!doc.available) hiddenReason = 'Non disponible';
+  else if (doc.key === CONGRESS_DOCUMENT_KEY) {
+    if (!doc.congress) hiddenReason = 'À compléter';
+    else if (!isCongressUpcoming(doc.congress)) hiddenReason = 'Congrès passé';
+  }
+  return (
+    <Badge variant={hiddenReason ? 'secondary' : 'default'} className="text-sm">
+      {hiddenReason || 'En ligne'}
+    </Badge>
+  );
+}
 
 export default function AdminDocuments() {
   const [documents, setDocuments] = useState<DocumentStatus[]>([]);
@@ -47,6 +67,9 @@ export default function AdminDocuments() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState<DocumentStatus | null>(null);
   const [pendingUpload, setPendingUpload] = useState<{ doc: DocumentStatus; file: File } | null>(null);
+  const [editingCongress, setEditingCongress] = useState<DocumentStatus | null>(null);
+  const [draft, setDraft] = useState<Congress>(emptyCongress);
+  const congress = parseCongress(draft);
   const uploadController = useRef<AbortController | null>(null);
   const fileInputRefs = useRef<{ [key: string]: HTMLInputElement | null }>({});
 
@@ -81,6 +104,8 @@ export default function AdminDocuments() {
         size: r2File?.size,
         lastModified: r2File?.lastModified,
         originalFilename: r2File?.originalFilename || undefined,
+        congress: r2File?.congress,
+        etag: r2File?.etag,
       };
     });
 
@@ -116,7 +141,10 @@ export default function AdminDocuments() {
       target = refreshed;
     }
 
-    if (target.available || file.size > PDF_UPLOAD_LIMIT_BYTES) {
+    if (target.key === CONGRESS_DOCUMENT_KEY || target.available || file.size > PDF_UPLOAD_LIMIT_BYTES) {
+      if (target.key === CONGRESS_DOCUMENT_KEY) {
+        setDraft(target.congress && isCongressUpcoming(target.congress) ? target.congress : emptyCongress);
+      }
       setPendingUpload({ doc: target, file });
       return;
     }
@@ -125,6 +153,7 @@ export default function AdminDocuments() {
   };
 
   const uploadDocument = async (key: string, filename: string, file: File) => {
+    if (key === CONGRESS_DOCUMENT_KEY && !congress) return;
     const controller = new AbortController();
     uploadController.current = controller;
     setUploadingKey(key);
@@ -147,6 +176,7 @@ export default function AdminDocuments() {
       if (controller.signal.aborted) return;
       const response = await apiUploadDocument(prepared, filename, {
         coverFile: generatedCoverFile,
+        ...(key === CONGRESS_DOCUMENT_KEY && congress ? { congress } : {}),
       });
       if (response.ok) {
         toast({ title: 'Succès', description: 'Document téléversé avec succès' });
@@ -162,6 +192,19 @@ export default function AdminDocuments() {
       uploadController.current = null;
       setUploadingKey(null);
     }
+  };
+
+  const saveCongress = async () => {
+    if (!editingCongress?.etag || !congress) return;
+    setIsLoading(true);
+    setEditingCongress(null);
+    const response = await apiUpdateCongress(congress, editingCongress.etag);
+    if (response.ok) {
+      toast({ title: 'Date et lieu du congrès enregistrés' });
+    } else {
+      toast({ title: 'Erreur', description: response.error || 'Impossible de modifier le congrès', variant: 'destructive' });
+    }
+    await loadDocuments();
   };
 
   const handleDelete = async () => {
@@ -202,6 +245,28 @@ export default function AdminDocuments() {
     );
   }
 
+  const congressFields = (
+    <div className="space-y-4">
+      <label className="block">
+        Date du congrès
+        <Input type="date" required className="mt-1 min-h-[44px]" value={draft.date}
+          onChange={event => setDraft({ ...draft, date: event.target.value })} />
+      </label>
+      <label className="block">
+        Lieu du congrès
+        <Input required maxLength={CONGRESS_LOCATION_MAX} className="mt-1 min-h-[44px]" value={draft.location}
+          onChange={event => setDraft({ ...draft, location: event.target.value })} />
+      </label>
+      {congress && !isCongressUpcoming(congress) && (
+        <p role="alert" className="text-destructive">Cette date est passée. L’annonce et le lien d’inscription ne seront pas affichés sur le site.</p>
+      )}
+      {draft.date && draft.location && !congress && (
+        <p role="alert" className="text-destructive">Vérifiez la date et le lieu du congrès. Évitez les caractères spéciaux comme « &lt; » ou « &gt; ».</p>
+      )}
+    </div>
+  );
+  const uploadingCongress = pendingUpload?.doc.key === CONGRESS_DOCUMENT_KEY;
+
   return (
     <div className="p-6 max-w-6xl mx-auto">
       <div className="mb-8">
@@ -219,9 +284,7 @@ export default function AdminDocuments() {
             <CardHeader>
               <div className="flex items-start justify-between mb-2">
                 <FileText className="h-5 w-5 text-muted-foreground" />
-                <Badge variant={doc.available ? 'default' : 'secondary'} className="text-sm">
-                  {doc.available ? 'En ligne' : 'Non disponible'}
-                </Badge>
+                <DocumentStatusBadge doc={doc} />
               </div>
               <CardTitle className="text-xl font-serif-title">
                 {doc.label}
@@ -242,6 +305,24 @@ export default function AdminDocuments() {
               )}
             </CardHeader>
             <CardContent className="space-y-3">
+              {doc.key === CONGRESS_DOCUMENT_KEY && doc.available && (
+                <>
+                  {doc.congress && (
+                    <p className="[overflow-wrap:anywhere]">
+                      {new Date(doc.congress.date).toLocaleDateString('fr-FR', { dateStyle: 'long', timeZone: 'UTC' })}
+                      {' à '}{doc.congress.location}
+                    </p>
+                  )}
+                  <Button variant="outline" className="w-full min-h-[44px]"
+                    disabled={uploadingKey !== null || !doc.etag}
+                    onClick={() => {
+                      setDraft(doc.congress ?? emptyCongress);
+                      setEditingCongress(doc);
+                    }}>
+                    {doc.congress ? 'Modifier' : 'Ajouter'} la date et le lieu
+                  </Button>
+                </>
+              )}
               {/* Upload button */}
               <input
                 type="file"
@@ -301,10 +382,11 @@ export default function AdminDocuments() {
       {pendingUpload && (
         <PdfCompressionDialog
           open
+          compress={pendingUpload.file.size > PDF_UPLOAD_LIMIT_BYTES}
+          disabled={uploadingCongress && !congress}
           replacement={pendingUpload.doc.available ? {
             label: pendingUpload.doc.label,
             filename: pendingUpload.file.name,
-            compress: pendingUpload.file.size > PDF_UPLOAD_LIMIT_BYTES,
           } : undefined}
           onCancel={() => setPendingUpload(null)}
           onConfirm={() => {
@@ -312,8 +394,26 @@ export default function AdminDocuments() {
             setPendingUpload(null);
             void uploadDocument(doc.key, doc.filename, file);
           }}
-        />
+        >
+          {uploadingCongress && congressFields}
+        </PdfCompressionDialog>
       )}
+
+      <AlertDialog open={!!editingCongress} onOpenChange={open => { if (!open) setEditingCongress(null); }}>
+        <AlertDialogContent className="max-h-[95dvh] overflow-y-auto">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Date et lieu du congrès</AlertDialogTitle>
+            <AlertDialogDescription className="text-base">
+              L’annonce reste visible jusqu’à la fin du jour indiqué. Le PDF restera inchangé.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {congressFields}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction disabled={!congress} onClick={saveCongress}>Enregistrer</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Delete confirmation dialog */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

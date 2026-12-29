@@ -9,7 +9,7 @@ import { generateRevueCoverFromPdf } from '../lib/revueCoverGenerator';
 import { toast } from '../hooks/use-toast';
 
 vi.mock('../lib/admin-api', () => ({
-  apiListDocuments: vi.fn(), apiUploadDocument: vi.fn(), apiDeleteDocument: vi.fn(),
+  apiListDocuments: vi.fn(), apiUploadDocument: vi.fn(), apiDeleteDocument: vi.fn(), apiUpdateCongress: vi.fn(),
   apiListConcours: vi.fn(), apiUploadConcours: vi.fn(), apiDeleteConcours: vi.fn(), apiReorderConcours: vi.fn(),
 }));
 vi.mock('../lib/pdf-compression', async (original) => ({
@@ -34,6 +34,60 @@ describe('document compression before upload', () => {
     vi.mocked(api.apiUploadDocument).mockResolvedValue({ ok: true });
     vi.mocked(api.apiUploadConcours).mockResolvedValue({ ok: true });
     vi.mocked(compressPdf).mockImplementation(async (file) => file);
+  });
+
+  const congress = { date: '2099-04-17', location: 'Lyon' };
+  const registration = { key: 'documents/inscription_congres.pdf', size: 100, lastModified: '2026-01-01', etag: 'version1' };
+
+  it.each([false, true])('requires both congress details before upload (replacing expired PDF: %s)', async replacing => {
+    if (replacing) {
+      vi.mocked(api.apiListDocuments).mockResolvedValue({ ok: true, data: [
+        { ...registration, congress: { date: '2020-02-02', location: 'Paris' } },
+      ] });
+    }
+    render(<AdminDocuments />);
+    const file = pdf(replacing);
+    fireEvent.change(await screen.findByLabelText('Document : Inscription Congrès'), { target: { files: [file] } });
+    const dialog = within(await screen.findByRole('alertdialog'));
+    const confirm = dialog.getByRole('button', { name: replacing ? 'Réduire et remplacer' : 'Publier' });
+    expect(dialog.getByLabelText('Date du congrès')).toHaveValue('');
+    expect(dialog.getByLabelText('Lieu du congrès')).toHaveValue('');
+    expect(confirm).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText('Date du congrès'), { target: { value: congress.date } });
+    expect(confirm).toBeDisabled();
+    expect(api.apiUploadDocument).not.toHaveBeenCalled();
+    fireEvent.change(dialog.getByLabelText('Lieu du congrès'), { target: { value: congress.location } });
+    await userEvent.click(confirm);
+    await waitFor(() => expect(api.apiUploadDocument).toHaveBeenCalledWith(
+      file, 'inscription_congres.pdf', expect.objectContaining({ congress }),
+    ));
+  });
+
+  it('distinguishes expired registrations and warns before saving a past date', async () => {
+    vi.mocked(api.apiListDocuments).mockResolvedValue({ ok: true, data: [
+      { ...registration, congress: { date: '2020-02-02', location: 'Paris' } },
+    ] });
+    render(<AdminDocuments />);
+    const edit = await screen.findByRole('button', { name: /la date et le lieu/ });
+    expect(screen.getByText('Congrès passé')).toBeInTheDocument();
+    await userEvent.click(edit);
+    expect(screen.getByRole('alert')).toHaveTextContent('Cette date est passée');
+    fireEvent.change(screen.getByLabelText('Date du congrès'), { target: { value: congress.date } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each([null, congress])('updates congress details without uploading another PDF (previous: %j)', async previous => {
+    vi.mocked(api.apiListDocuments).mockResolvedValue({ ok: true, data: [{ ...registration, congress: previous }] });
+    vi.mocked(api.apiUpdateCongress).mockResolvedValue({ ok: true });
+    render(<AdminDocuments />);
+    await userEvent.click(await screen.findByRole('button', { name: /la date et le lieu/ }));
+    const date = screen.getByLabelText('Date du congrès');
+    expect(date).toHaveValue(previous?.date ?? '');
+    fireEvent.change(date, { target: { value: congress.date } });
+    fireEvent.change(screen.getByLabelText('Lieu du congrès'), { target: { value: 'Nice' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(api.apiUpdateCongress).toHaveBeenCalledWith({ ...congress, location: 'Nice' }, registration.etag);
+    expect(api.apiUploadDocument).not.toHaveBeenCalled();
   });
 
   it.each([false, true])('confirms the destination before replacing a PDF (large: %s)', async large => {

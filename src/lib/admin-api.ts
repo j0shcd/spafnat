@@ -1,3 +1,4 @@
+import type { Congress } from '@/config/congress';
 import { invalidateGalleryYear } from '@/lib/galleryPrefetch';
 import type { ConcoursItem, ConcoursCategory } from '@/config/concours';
 import type { Delegation } from '@/config/delegations';
@@ -168,7 +169,15 @@ export async function apiVerify(): Promise<ApiResponse> {
 
 // ===== Document API =====
 
+export function apiUpdateCongress(congress: Congress, etag: string) {
+  return adminFetch<{ congress: Congress }>('/api/admin/congress', {
+    method: 'POST', body: JSON.stringify({ ...congress, etag }),
+  });
+}
+
 export interface DocumentFile {
+  congress?: Congress | null;
+  etag?: string;
   key: string;
   size: number;
   lastModified: string;
@@ -190,12 +199,16 @@ export async function apiListDocuments(): Promise<ApiResponse<DocumentFile[]>> {
 export async function apiUploadDocument(
   file: File,
   filename: string,
-  options?: { coverFile?: File }
+  options?: { coverFile?: File; congress?: Congress }
 ): Promise<ApiResponse> {
   const formData = new FormData();
   formData.append('file', file);
   formData.append('type', 'document');
   formData.append('key', filename); // Use actual filename, not docKey
+  if (options?.congress) {
+    formData.append('congressDate', options.congress.date);
+    formData.append('congressLocation', options.congress.location);
+  }
   if (options?.coverFile) {
     formData.append('cover', options.coverFile);
   }
