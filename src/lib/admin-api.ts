@@ -1,4 +1,5 @@
 import type { Congress } from '@/config/congress';
+import type { Association } from '@/config/association';
 import { invalidateGalleryYear } from '@/lib/galleryPrefetch';
 import type { ConcoursItem, ConcoursCategory } from '@/config/concours';
 import type { Delegation } from '@/config/delegations';
@@ -348,4 +349,14 @@ export function getToken(): string | null {
 
 export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
+}
+
+export function apiGetAssociation() {
+  return adminFetch<Association>('/api/association');
+}
+
+export function apiSaveAssociation(settings: Association) {
+  return adminFetch<Association>('/api/admin/association', {
+    method: 'POST', body: JSON.stringify(settings),
+  });
 }

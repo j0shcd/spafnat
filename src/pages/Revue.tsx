@@ -1,10 +1,12 @@
+import { formatPrice } from "@/config/association";
+import { AssociationContext } from "@/contexts/AssociationContext";
 import { REVUE_COVER_FILENAME } from '@/config/documents';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Download, BookOpen, Users, Loader2 } from "lucide-react";
 import { useDocumentUrl } from "@/hooks/useDocumentUrl";
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useContext, useEffect, useMemo, useState } from "react";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -22,6 +24,7 @@ function extractVersionToken(url: string): string | null {
 }
 
 const Revue = () => {
+  const association = useContext(AssociationContext);
   // Get R2-aware URL for document
   const {
     url: extraitUrl,
@@ -288,13 +291,13 @@ const Revue = () => {
                 </p>
                 <div className="space-y-2">
                   <p className="text-sm">
-                    <strong>Abonnement annuel :</strong> 33€ (3 revues)
+                    <strong>Abonnement annuel :</strong> {formatPrice(association.subscription)}€ (3 revues)
                   </p>
                   <p className="text-sm">
-                    <strong>Abonnement et adhésion :</strong> 40€ (3 revues)
+                    <strong>Abonnement et adhésion :</strong> {formatPrice(association.combined)}€ (3 revues)
                   </p>
                   <p className="text-sm">
-                    <strong> Le numéro <span className="text-muted-foreground">( + 5€ frais d'envoi )</span> :</strong> 12€
+                    <strong> Le numéro <span className="text-muted-foreground">( + {formatPrice(association.postage)}€ frais d'envoi )</span> :</strong> {formatPrice(association.issue)}€
                   </p>
                 </div>
               </CardContent>
@@ -321,8 +324,8 @@ const Revue = () => {
             </p>
             <p className="leading-relaxed">
               Pour contribuer au financement de la revue, tout membre peut faire paraître sa photo en couleurs,
-              un poème ou une œuvre aux tarifs suivants : vingt euros la page, quinze euros la ½ page,
-              dix euros le ¼ de page. La recension ou l'annonce de parution d'un ouvrage est fixée à quinze euros.
+              un poème ou une œuvre aux tarifs suivants : {publicationPrice(association.fullPage)} la page, {publicationPrice(association.halfPage)} la ½ page,
+              {publicationPrice(association.quarterPage)} le ¼ de page. La recension ou l'annonce de parution d'un ouvrage est fixée à {publicationPrice(association.review)}.
             </p>
           </CardContent>
         </Card>
@@ -360,3 +363,8 @@ const Revue = () => {
 };
 
 export default Revue;
+
+function publicationPrice(price: number) {
+  const words: Record<number, string> = { 10: 'dix', 15: 'quinze', 20: 'vingt' };
+  return words[price] ? words[price] + ' euros' : formatPrice(price) + ' €';
+}

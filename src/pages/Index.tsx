@@ -1,3 +1,4 @@
+import { formatPrice } from "@/config/association";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,9 +9,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import spafLogo from "@/assets/spaf-logo.png";
 import { DOCUMENTS } from "@/config/documents";
-import { CONTACT_EMAIL } from "@/config/contact";
+import { AssociationContext } from "@/contexts/AssociationContext";
 import { toast } from "@/hooks/use-toast";
-import { useState, useEffect } from "react";
+import { useContext, useState, useEffect } from "react";
 import { useDocumentUrl } from "@/hooks/useDocumentUrl";
 import { Link } from "react-router-dom";
 import { warmRevuePreview } from "@/lib/revuePrefetch";
@@ -29,6 +30,7 @@ function parseStoredCount(value: string | null): number | null {
 }
 
 const Index = () => {
+  const association = useContext(AssociationContext);
   const [visitorCount, setVisitorCount] = useState<number | null>(null);
   const [formData, setFormData] = useState({
     name: '',
@@ -248,13 +250,13 @@ const Index = () => {
           <div className={`grid grid-cols-1 gap-6 mb-8 ${visitorCount !== null ? 'md:grid-cols-3' : 'md:grid-cols-2 max-w-2xl mx-auto'}`}>
             <Card className="text-center">
               <CardContent className="p-6">
-                <div className="text-3xl font-serif-title font-bold text-accent mb-2">11</div>
+                <div className="text-3xl font-serif-title font-bold text-accent mb-2">{association.regions}</div>
                 <p className="font-sans text-muted-foreground">Régions représentées</p>
               </CardContent>
             </Card>
             <Card className="text-center">
               <CardContent className="p-6">
-                <div className="text-3xl font-serif-title font-bold text-accent mb-2">700+</div>
+                <div className="text-3xl font-serif-title font-bold text-accent mb-2">{association.members}+</div>
                 <p className="font-sans text-muted-foreground">Membres</p>
               </CardContent>
             </Card>
@@ -565,7 +567,7 @@ const Index = () => {
 
                   <div className="shrink-0 md:text-right">
                     <div className="font-serif-title text-4xl md:text-5xl font-bold text-primary leading-none">
-                      40€
+                      {formatPrice(association.combined)}€
                     </div>
                     <div className="font-sans text-xs text-muted-foreground mt-2">
                       par an
@@ -604,29 +606,29 @@ const Index = () => {
                       <div className="space-y-3 pt-2">
                         <div className="flex justify-between gap-6">
                           <span className="font-sans text-sm">Adhésion (sans revue)</span>
-                          <span className="font-sans text-sm font-semibold">24€</span>
+                          <span className="font-sans text-sm font-semibold">{formatPrice(association.membership)}€</span>
                         </div>
                         <div className="flex justify-between gap-6">
                           <span className="font-sans text-sm">Abonnement revue (sans adhésion)</span>
-                          <span className="font-sans text-sm font-semibold">33€</span>
+                          <span className="font-sans text-sm font-semibold">{formatPrice(association.subscription)}€</span>
                         </div>
                         <div className="flex justify-between gap-6">
                           <span className="font-sans text-sm">Abonnement et adhésion</span>
-                          <span className="font-sans text-sm font-semibold">40€</span>
+                          <span className="font-sans text-sm font-semibold">{formatPrice(association.combined)}€</span>
                         </div>
                         <div className="flex justify-between gap-6">
                           <span className="font-sans text-sm">Membre bienfaiteur</span>
-                          <span className="font-sans text-sm font-semibold">60€</span>
+                          <span className="font-sans text-sm font-semibold">{formatPrice(association.benefactor)}€</span>
                         </div>
                         <div className="flex justify-between gap-6">
                           <span className="font-sans text-sm">Couple</span>
-                          <span className="font-sans text-sm font-semibold">48€</span>
+                          <span className="font-sans text-sm font-semibold">{formatPrice(association.couple)}€</span>
                         </div>
                         <div className="flex justify-between gap-6">
                           <span className="font-sans text-sm">
-                            Le numéro <span className="text-muted-foreground">( + 5€ frais d&apos;envoi )</span>
+                            Le numéro <span className="text-muted-foreground">( + {formatPrice(association.postage)}€ frais d&apos;envoi )</span>
                           </span>
-                          <span className="font-sans text-sm font-semibold">12€</span>
+                          <span className="font-sans text-sm font-semibold">{formatPrice(association.issue)}€</span>
                         </div>
                       </div>
                     </AccordionContent>
@@ -643,7 +645,7 @@ const Index = () => {
                       Membre bienfaiteur (adhésion + abonnement + soutien).
                     </p>
                   </div>
-                  <div className="font-serif-title text-2xl font-bold text-primary">60€</div>
+                  <div className="font-serif-title text-2xl font-bold text-primary">{formatPrice(association.benefactor)}€</div>
                 </div>
               </div>
             </CardContent>
@@ -765,18 +767,18 @@ const Index = () => {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
-                    <h4 className="font-sans font-semibold text-foreground">Pascal Lecordier</h4>
+                    <h4 className="font-sans font-semibold text-foreground">{association.firstName} {association.lastName}</h4>
                   </div>
                   <div className="space-y-3">
                     <div className="flex items-center space-x-3">
                       <Mail className="h-4 w-4 text-accent" />
-                      <span className="font-sans text-sm">{CONTACT_EMAIL}</span>
+                      <span className="font-sans text-sm">{association.email}</span>
                     </div>
                     <div className="flex items-start space-x-3">
                       <MapPin className="h-4 w-4 text-accent mt-1" />
                       <div className="font-sans text-sm">
-                        <p>11 rue Juliette Récamier</p>
-                        <p>69130 Écully</p>
+                        <p>{association.address}</p>
+                        <p>{association.postalCode} {association.city}</p>
                         <p>France</p>
                       </div>
                     </div>

@@ -27,6 +27,7 @@ function lazyAdmin(load: () => Promise<{ default: React.ComponentType }>) {
 }
 
 const AdminLogin = lazyAdmin(() => import("./pages/admin/AdminLogin"));
+const AdminAssociation = lazyAdmin(() => import("./pages/admin/AdminAssociation"));
 const AdminDocuments = lazyAdmin(() => import("./pages/admin/AdminDocuments"));
 const AdminPhotos = lazyAdmin(() => import("./pages/admin/AdminPhotos"));
 const AdminConcours = lazyAdmin(() => import("./pages/admin/AdminConcours"));
@@ -61,6 +62,7 @@ export const AppRoutes = () => (
     >
       <Route element={<AdminLayout />}>
         <Route index element={<AdminDashboard />} />
+        <Route path="informations" element={<AdminAssociation />} />
         <Route path="documents" element={<AdminDocuments />} />
         <Route path="concours" element={<AdminConcours />} />
         <Route path="photos" element={<AdminPhotos />} />

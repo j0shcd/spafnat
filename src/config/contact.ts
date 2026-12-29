@@ -1,7 +1,2 @@
-/**
- * Centralized contact information
- *
- * Currently using test email for development.
- * For production, change to: plecordier@free.fr
- */
+// Default public address only. Contact form delivery is configured separately.
 export const CONTACT_EMAIL = 'plecordier@free.fr';
