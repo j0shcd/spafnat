@@ -46,8 +46,8 @@ export default function AdminDocuments() {
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState<DocumentStatus | null>(null);
-  const [pendingUpload, setPendingUpload] = useState<{ key: string; filename: string; file: File } | null>(null);
-  const compressionController = useRef<AbortController | null>(null);
+  const [pendingUpload, setPendingUpload] = useState<{ doc: DocumentStatus; file: File } | null>(null);
+  const uploadController = useRef<AbortController | null>(null);
   const fileInputRefs = useRef<{ [key: string]: HTMLInputElement | null }>({});
 
   const loadDocuments = async () => {
@@ -55,7 +55,8 @@ export default function AdminDocuments() {
     const response = await apiListDocuments();
     setIsLoading(false);
 
-    if (!response.ok) {
+    if (!response.ok || !Array.isArray(response.data)) {
+      setDocuments([]);
       toast({
         title: 'Erreur',
         description: response.error || 'Impossible de charger les documents',
@@ -65,7 +66,7 @@ export default function AdminDocuments() {
     }
 
     // Map config documents to R2 files
-    const r2Files = response.data || [];
+    const r2Files = response.data;
     const statusList: DocumentStatus[] = Object.entries(DOCUMENTS).map(([key, doc]) => {
       // Extract filename from path (e.g., /documents/bulletin_adhesion_2026.pdf -> bulletin_adhesion_2026.pdf)
       const filename = doc.path.split('/').pop() || '';
@@ -84,15 +85,16 @@ export default function AdminDocuments() {
     });
 
     setDocuments(statusList);
+    return statusList;
   };
 
   useEffect(() => {
     loadDocuments();
-    return () => compressionController.current?.abort();
+    return () => uploadController.current?.abort();
   }, []);
 
-  const handleUpload = async (key: string, filename: string, file: File) => {
-    if (compressionController.current || pendingUpload) return;
+  const handleUpload = async (doc: DocumentStatus, file: File) => {
+    if (uploadController.current || pendingUpload) return;
     if (!file.type.includes('pdf')) {
       toast({
         title: 'Erreur',
@@ -102,17 +104,29 @@ export default function AdminDocuments() {
       return;
     }
 
-    if (file.size > PDF_UPLOAD_LIMIT_BYTES) {
-      setPendingUpload({ key, filename, file });
+    // A different tab may have published a file since this list was opened.
+    let target = doc;
+    if (!doc.available) {
+      const controller = new AbortController();
+      uploadController.current = controller;
+      const current = await loadDocuments();
+      uploadController.current = null;
+      const refreshed = current?.find(item => item.key === doc.key);
+      if (!refreshed || controller.signal.aborted) return;
+      target = refreshed;
+    }
+
+    if (target.available || file.size > PDF_UPLOAD_LIMIT_BYTES) {
+      setPendingUpload({ doc: target, file });
       return;
     }
 
-    await uploadDocument(key, filename, file);
+    await uploadDocument(doc.key, doc.filename, file);
   };
 
   const uploadDocument = async (key: string, filename: string, file: File) => {
     const controller = new AbortController();
-    compressionController.current = controller;
+    uploadController.current = controller;
     setUploadingKey(key);
 
     try {
@@ -145,7 +159,7 @@ export default function AdminDocuments() {
         toast({ title: 'Erreur', description: error instanceof Error ? error.message : 'Impossible de préparer le document', variant: 'destructive' });
       }
     } finally {
-      compressionController.current = null;
+      uploadController.current = null;
       setUploadingKey(null);
     }
   };
@@ -239,7 +253,7 @@ export default function AdminDocuments() {
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) {
-                    handleUpload(doc.key, doc.filename, file);
+                    handleUpload(doc, file);
                   }
                   // Reset input
                   e.target.value = '';
@@ -284,12 +298,22 @@ export default function AdminDocuments() {
         ))}
       </div>
 
-      <PdfCompressionDialog open={!!pendingUpload} onCancel={() => setPendingUpload(null)} onConfirm={() => {
-        if (!pendingUpload) return;
-        const { key, filename, file } = pendingUpload;
-        setPendingUpload(null);
-        void uploadDocument(key, filename, file);
-      }} />
+      {pendingUpload && (
+        <PdfCompressionDialog
+          open
+          replacement={pendingUpload.doc.available ? {
+            label: pendingUpload.doc.label,
+            filename: pendingUpload.file.name,
+            compress: pendingUpload.file.size > PDF_UPLOAD_LIMIT_BYTES,
+          } : undefined}
+          onCancel={() => setPendingUpload(null)}
+          onConfirm={() => {
+            const { doc, file } = pendingUpload;
+            setPendingUpload(null);
+            void uploadDocument(doc.key, doc.filename, file);
+          }}
+        />
+      )}
 
       {/* Delete confirmation dialog */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

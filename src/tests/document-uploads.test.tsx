@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AdminDocuments from '../pages/admin/AdminDocuments';
 import AdminConcours from '../pages/admin/AdminConcours';
@@ -34,6 +34,42 @@ describe('document compression before upload', () => {
     vi.mocked(api.apiUploadDocument).mockResolvedValue({ ok: true });
     vi.mocked(api.apiUploadConcours).mockResolvedValue({ ok: true });
     vi.mocked(compressPdf).mockImplementation(async (file) => file);
+  });
+
+  it.each([false, true])('confirms the destination before replacing a PDF (large: %s)', async large => {
+    vi.mocked(api.apiListDocuments).mockResolvedValue({ ok: true, data: [{
+      key: 'documents/bulletin_adhesion.pdf', size: 100, lastModified: '2026-01-01',
+    }] });
+    render(<AdminDocuments />);
+    const input = await screen.findByLabelText("Document : Bulletin d'adhésion");
+    const file = pdf(large);
+    const choose = () => fireEvent.change(input, { target: { files: [file] } });
+    choose();
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent("Bulletin d'adhésion");
+    expect(dialog).toHaveTextContent(file.name);
+    await userEvent.click(within(dialog).getByText('Annuler'));
+    expect(compressPdf).not.toHaveBeenCalled();
+    expect(api.apiUploadDocument).not.toHaveBeenCalled();
+
+    choose();
+    const confirm = within(await screen.findByRole('alertdialog'));
+    await userEvent.click(confirm.getByRole('button', { name: large ? 'Réduire et remplacer' : 'Remplacer' }));
+    await waitFor(() => expect(api.apiUploadDocument).toHaveBeenCalledTimes(1));
+    expect(api.apiUploadDocument).toHaveBeenCalledWith(file, 'bulletin_adhesion.pdf', expect.anything());
+  });
+
+  it('checks an apparently empty slot again before uploading from a stale tab', async () => {
+    vi.mocked(api.apiListDocuments)
+      .mockResolvedValueOnce({ ok: true, data: [] })
+      .mockResolvedValueOnce({ ok: true, data: [{
+        key: 'documents/bulletin_adhesion.pdf', size: 100, lastModified: '2026-01-01',
+      }] });
+    render(<AdminDocuments />);
+    const input = await screen.findByLabelText("Document : Bulletin d'adhésion");
+    fireEvent.change(input, { target: { files: [pdf(false)] } });
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Remplacer le document');
+    expect(api.apiUploadDocument).not.toHaveBeenCalled();
   });
 
   for (const kind of ['documents', 'concours'] as const) {

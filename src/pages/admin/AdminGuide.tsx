@@ -228,11 +228,11 @@ export default function AdminGuide() {
           steps={[
             'Cliquez sur <strong>« Documents »</strong> dans le menu de gauche',
             'Trouvez le document à remplacer (ex : « Bulletin d\'adhésion »)',
-            'Cliquez sur le bouton <strong>« Téléverser »</strong>',
+            'Cliquez sur <strong>« Remplacer »</strong> ou, pour un premier envoi, sur <strong>« Téléverser »</strong>',
             'Une fenêtre s\'ouvre pour choisir votre fichier',
             'Sélectionnez le nouveau PDF sur votre ordinateur',
             'Cliquez sur <strong>« Ouvrir »</strong>',
-            'Si le site vous propose de réduire le document, cliquez sur <strong>« Réduire et envoyer »</strong>',
+            'Pour un remplacement, vérifiez le nom du fichier et le document concerné, puis cliquez sur <strong>« Remplacer »</strong> ou <strong>« Réduire et remplacer »</strong>. Pour un premier envoi volumineux, cliquez sur <strong>« Réduire et envoyer »</strong>.',
             '<strong>Attendez quelques secondes</strong> — un message « Document téléversé avec succès » apparaît en bas à droite',
           ]}
         />
