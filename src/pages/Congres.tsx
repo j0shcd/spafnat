@@ -17,6 +17,12 @@ import {
   type GalleryPhoto,
 } from "@/lib/galleryPrefetch";
 
+// End of the event day in Villers-sur-Mer (Paris summer time).
+const congressEnd = new Date('2026-09-26T23:59:59.999+02:00');
+const congressDate = congressEnd.toLocaleDateString('fr-FR', {
+  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris',
+}).replace(/ [a-zéû]/, initial => initial.toUpperCase());
+
 function getInitialPhotoBatchSize(): number {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 8;
   if (window.matchMedia('(min-width: 1024px)').matches) return 8; // 4 columns x 2 rows
@@ -25,6 +31,24 @@ function getInitialPhotoBatchSize(): number {
 }
 
 const Congres = () => {
+  const [archived, setArchived] = useState(() => Date.now() > congressEnd.getTime());
+  useEffect(() => {
+    if (archived) return;
+    let timer: number;
+    const checkDate = () => {
+      window.clearTimeout(timer);
+      const remaining = congressEnd.getTime() + 1 - Date.now();
+      if (remaining <= 0) setArchived(true);
+      else timer = window.setTimeout(checkDate, Math.min(remaining, 86_400_000));
+    };
+    checkDate();
+    window.addEventListener('focus', checkDate);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', checkDate);
+    };
+  }, [archived]);
+
   const [availableYears, setAvailableYears] = useState<number[]>([]);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<number | null>(null);
@@ -150,51 +174,56 @@ const Congres = () => {
           </p>
         </header>
 
-        {/* Next Congress Event Card - MOVED TO TOP */}
+        {/* Congress event */}
         <Card className="mb-12 bg-gradient-to-r from-accent/10 to-artistic-yellow/10 border-accent/30">
           <CardHeader>
-            <div className="flex items-center space-x-2 mb-2">
-              <Calendar className="h-5 w-5 text-accent" />
-              <Badge variant="secondary" className="bg-accent text-accent-foreground">
-                Prochain événement
-              </Badge>
-            </div>
+            {!archived && (
+              <div className="flex items-center space-x-2 mb-2">
+                <Calendar className="h-5 w-5 text-accent" />
+                <Badge variant="secondary" className="bg-accent text-accent-foreground">
+                  Prochain événement
+                </Badge>
+              </div>
+            )}
             <CardTitle className="font-serif-title text-3xl text-primary">
-              Congrès National 2026
+              {archived ? "Prochain congrès national" : `Congrès National ${congressEnd.getUTCFullYear()}`}
             </CardTitle>
             <CardDescription className="font-sans text-lg">
-              L&apos;événement phare de l&apos;année artistique française
+              {archived
+                ? "Les informations concernant le prochain congrès national de la SPAF seront publiées ici dès qu’elles seront disponibles."
+                : "L'événement phare de l'année artistique française"}
             </CardDescription>
           </CardHeader>
-          <CardContent className="font-sans space-y-4">
-            <div className="flex items-center space-x-2 text-foreground">
-              <MapPin className="h-4 w-4 text-accent" />
-              <span className="font-medium">Villers-sur-Mer</span>
-            </div>
-            <div className="flex items-center space-x-2 text-foreground">
-              <Calendar className="h-4 w-4 text-accent" />
-              <span className="font-medium">26 Septembre 2026</span>
-            </div>
+          {!archived && (
+            <CardContent className="font-sans space-y-4">
+              <div className="flex items-center space-x-2 text-foreground">
+                <MapPin className="h-4 w-4 text-accent" />
+                <span className="font-medium">Villers-sur-Mer</span>
+              </div>
+              <div className="flex items-center space-x-2 text-foreground">
+                <Calendar className="h-4 w-4 text-accent" />
+                <span className="font-medium">{congressDate}</span>
+              </div>
 
-            {/* Registration Download Button */}
-            <Button
-              variant="default"
-              className="bg-accent hover:bg-accent/90 text-accent-foreground flex items-center space-x-2"
-              disabled={!inscriptionAvailable}
-              onClick={() => {
-                if (inscriptionAvailable) {
-                  window.open(inscriptionUrl, '_blank');
-                }
-              }}
-            >
-              <Download className="h-4 w-4" />
-              <span>
-                {inscriptionAvailable
-                  ? DOCUMENTS.inscriptionCongres.label
-                  : "Inscription - Bientôt disponible"}
-              </span>
-            </Button>
-          </CardContent>
+              <Button
+                variant="default"
+                className="bg-accent hover:bg-accent/90 text-accent-foreground flex items-center space-x-2"
+                disabled={!inscriptionAvailable}
+                onClick={() => {
+                  if (inscriptionAvailable && Date.now() <= congressEnd.getTime()) {
+                    window.open(inscriptionUrl, '_blank');
+                  }
+                }}
+              >
+                <Download className="h-4 w-4" />
+                <span>
+                  {inscriptionAvailable
+                    ? DOCUMENTS.inscriptionCongres.label
+                    : "Inscription - Bientôt disponible"}
+                </span>
+              </Button>
+            </CardContent>
+          )}
         </Card>
 
         {/* Photo Gallery Section */}

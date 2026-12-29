@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import Congres from '@/pages/Congres';
 import { resetDocumentUrlCacheForTests } from '@/hooks/useDocumentUrl';
@@ -24,6 +24,29 @@ describe('Gallery Integration', () => {
     vi.clearAllMocks();
     resetDocumentUrlCacheForTests();
     resetGalleryPrefetchCachesForTests();
+  });
+
+  it('archives the congress at midnight in Paris, even with the page open', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-09-26T21:59:59Z'));
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(new Response(null, { status: 200 }))
+        .mockResolvedValueOnce(Response.json({ years: [] }));
+      await act(async () => { render(<BrowserRouter><Congres /></BrowserRouter>); });
+      expect(screen.getByText('Prochain événement')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Inscription Congrès' })).toBeEnabled();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      expect(screen.getByText('Prochain congrès national')).toBeInTheDocument();
+      expect(screen.getByText('Les informations concernant le prochain congrès national de la SPAF seront publiées ici dès qu’elles seront disponibles.')).toBeInTheDocument();
+      expect(screen.queryByText('26 Septembre 2026')).not.toBeInTheDocument();
+      expect(screen.queryByText('Villers-sur-Mer')).not.toBeInTheDocument();
+      expect(screen.getByText(/photos à venir/i)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Inscription/ })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('fetches photos from API on mount', async () => {
