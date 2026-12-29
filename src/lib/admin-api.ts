@@ -84,12 +84,28 @@ async function adminFetch<T = unknown>(
   }
 
   try {
-    const response = await fetch(path, {
+    const send = () => fetch(path, {
       ...options,
       headers,
       // Admin reads must reflect the preceding mutation, including public list URLs.
       cache: 'no-store',
     });
+
+    let response = await send();
+    // Only our middleware can attest that the handler never ran. An ambiguous
+    // result (including an edge 429) must never replay a non-idempotent write.
+    const photoWrite = (path === '/api/admin/delete-photo' && typeof options.body === 'string')
+      || (path === '/api/admin/upload' && options.body instanceof FormData && options.body.get('type') === 'photo');
+    if (token && photoWrite && options.method === 'POST'
+      && response.status === 429 && !response.redirected
+      && response.headers.get('X-SPAF-Write') === 'not-started'
+      && response.headers.get('Retry-After') === '1') {
+      const started = Date.now();
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      if (token === localStorage.getItem(TOKEN_KEY) && Date.now() - started < 5000) {
+        response = await send();
+      }
+    }
 
     // If 401 Unauthorized, clear token (session expired)
     if (response.status === 401) {

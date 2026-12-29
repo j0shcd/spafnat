@@ -46,7 +46,9 @@ export default function AdminPhotos() {
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
+  const [deleteProgress, setDeleteProgress] = useState('');
   const [pendingUpload, setPendingUpload] = useState<{ files: File[]; year: string } | null>(null);
+  const busy = isUploading || !!deleteProgress || !!pendingUpload;
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<PhotoFile | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -119,7 +121,7 @@ export default function AdminPhotos() {
         try {
           setUploadProgress(`Préparation de ${i + 1}/${files.length} photos...`);
           const prepared = await compressPhoto(file);
-          setUploadProgress(`Envoi de ${i + 1}/${files.length} photos...`);
+          setUploadProgress(`Envoi de la photo ${i + 1} sur ${files.length}…`);
           const response = await apiUploadPhoto(prepared, year);
 
           if (response.ok) {
@@ -155,7 +157,9 @@ export default function AdminPhotos() {
   const handleDelete = async () => {
     if (!selectedPhoto) return;
 
+    setDeleteProgress('Suppression de la photo…');
     const response = await apiDeletePhoto(selectedPhoto.key);
+    setDeleteProgress('');
     setDeleteDialogOpen(false);
     setSelectedPhoto(null);
 
@@ -181,7 +185,8 @@ export default function AdminPhotos() {
     let successCount = 0;
     let errorCount = 0;
 
-    for (const key of keysToDelete) {
+    for (const [index, key] of keysToDelete.entries()) {
+      setDeleteProgress(`Suppression de la photo ${index + 1} sur ${keysToDelete.length}…`);
       const response = await apiDeletePhoto(key);
       if (response.ok) {
         successCount++;
@@ -190,6 +195,7 @@ export default function AdminPhotos() {
       }
     }
 
+    setDeleteProgress('');
     setSelectedPhotos(new Set());
     setSelectionMode(false);
 
@@ -252,7 +258,7 @@ export default function AdminPhotos() {
               <label className="text-sm font-medium">Année du congrès</label>
               <HelpTip text="Sélectionnez l'année du congrès avant d'ajouter des photos." />
             </div>
-            <Select value={selectedYear} onValueChange={setSelectedYear} disabled={isUploading || !!pendingUpload}>
+            <Select value={selectedYear} onValueChange={setSelectedYear} disabled={busy}>
               <SelectTrigger className="w-full sm:w-48 h-12 text-lg">
                 <SelectValue placeholder="Sélectionner l'année" />
               </SelectTrigger>
@@ -271,7 +277,7 @@ export default function AdminPhotos() {
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
-              disabled={isUploading || !!pendingUpload}
+              disabled={busy}
               ref={fileInputRef}
               className="hidden"
               onChange={(e) => {
@@ -286,11 +292,11 @@ export default function AdminPhotos() {
               <Button
                 size="lg"
                 className="min-h-[48px] text-lg"
-                disabled={isUploading || !!pendingUpload}
+                disabled={busy}
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Upload className="h-5 w-5 mr-2" />
-                {isUploading ? uploadProgress : 'Téléverser des photos'}
+                Téléverser des photos
               </Button>
               <HelpTip text="Vous pouvez sélectionner plusieurs photos à la fois." />
             </div>
@@ -299,7 +305,7 @@ export default function AdminPhotos() {
                 size="lg"
                 variant={selectionMode ? 'default' : 'outline'}
                 className="min-h-[48px] text-lg"
-                onClick={toggleSelectionMode}
+                disabled={busy} onClick={toggleSelectionMode}
               >
                 {selectionMode ? <CheckSquare className="h-5 w-5 mr-2" /> : <Square className="h-5 w-5 mr-2" />}
                 Sélectionner
@@ -315,7 +321,7 @@ export default function AdminPhotos() {
               size="lg"
               variant="destructive"
               className="min-h-[48px] text-lg"
-              onClick={() => setBatchDeleteDialogOpen(true)}
+              disabled={busy} onClick={() => setBatchDeleteDialogOpen(true)}
             >
               <Trash2 className="h-5 w-5 mr-2" />
               Supprimer la sélection ({selectedPhotos.size})
@@ -324,7 +330,9 @@ export default function AdminPhotos() {
         )}
       </div>
 
-      <p role="status" className="sr-only">{uploadProgress}</p>
+      <p role="status">
+        {(deleteProgress || uploadProgress) && `${deleteProgress || uploadProgress} Gardez cette page ouverte.`}
+      </p>
 
       {/* Photos grid */}
       {isLoading ? (
@@ -346,7 +354,7 @@ export default function AdminPhotos() {
                   isSelected ? 'ring-2 ring-primary' : ''
                 }`}
                 onClick={() => {
-                  if (selectionMode) {
+                  if (selectionMode && !busy) {
                     togglePhotoSelection(photo.key);
                   }
                 }}
@@ -362,7 +370,7 @@ export default function AdminPhotos() {
                     {/* Checkbox overlay in selection mode */}
                     {selectionMode && (
                       <div className="absolute top-2 right-2 bg-background rounded-md p-1 shadow-md">
-                        <Checkbox checked={isSelected} onCheckedChange={() => togglePhotoSelection(photo.key)} />
+                        <Checkbox disabled={busy} checked={isSelected} onCheckedChange={() => togglePhotoSelection(photo.key)} />
                       </div>
                     )}
                   </div>
@@ -377,7 +385,7 @@ export default function AdminPhotos() {
                       <Button
                         variant="destructive"
                         size="sm"
-                        className="w-full"
+                        className="w-full" disabled={busy}
                         onClick={() => {
                           setSelectedPhoto(photo);
                           setDeleteDialogOpen(true);

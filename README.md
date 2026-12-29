@@ -199,11 +199,16 @@ zero operating cost remains a hard constraint.
 
 ### Matt Pocock: Standards
 
-One baseline finding: AGENTS.md requires throttling on all writes, but the admin
-middleware checks authentication/session only. Authenticated write quotas remain
-missing. Adding per-file KV writes also consumes the shared free allowance and
-would still not provide atomic enforcement. This is unresolved, not a Standards
-pass. Normal 180-photo batches must remain possible.
+After session verification the admin middleware shares a burst of 600 write
+attempts across the single account’s sessions within each running isolate. A
+full allowance covers uploading, deleting and replacing 180 photos plus 60
+edits. One attempt refills per second. Rejected writes return HTTP 429 with Retry-After in seconds.
+Reads remain available. Failed attempts count, so larger batches can run out of
+allowance. Photo uploads and deletions keep the editor informed while waiting
+one second to repeat a write denied before dispatch. This happens once only
+when the middleware confirms the write never started and the session is
+unchanged. Lost responses, unmarked errors and other writes never trigger
+automatic resubmission. Batch summaries count unresolved items as failures. No extra KV or R2 writes are required.
 
 ### Matt Pocock: Spec
 
@@ -223,9 +228,9 @@ Standards: **1 retained finding**. Spec: **4 findings fixed**.
   presented as a distributed fix. [Cloudflare's KV consistency contract](https://developers.cloudflare.com/kv/concepts/how-kv-works/)
   and [concurrent-write warning](https://developers.cloudflare.com/kv/api/write-key-value-pairs/)
   explain these boundaries.
-- **Admin quotas:** the documented all-writes throttling target is not met. A valid
-  admin token can generate repeated storage operations. No additional account
-  rules were installed, and their availability/entitlements were not verified.
+- **Admin quotas:** each isolate starts with its own full allowance. Restarts
+  or distributed traffic can exceed the local limit. The global quota remains
+  unresolved. Verify any edge rules independently before relying on them.
 - **Deployment evidence:** production bindings, permissions, secrets, billing,
   remote archive contents, deployed revision and deployed headers were not audited.
   No production data, mail, accounts or infrastructure were changed. The existing
