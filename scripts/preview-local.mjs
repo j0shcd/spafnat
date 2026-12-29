@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { preview } from 'vite';
+import { tsImport } from 'tsx/esm/api';
+
+const { DEFAULT_ASSOCIATION, parseAssociation } = await tsImport('../src/config/association.ts', import.meta.url);
+const { CONGRESS_KEY, parseCongress } = await tsImport('../src/config/congress.ts', import.meta.url);
 
 const origin = 'http://127.0.0.1:4173';
 const json = Response.json;
@@ -10,6 +14,7 @@ const error = status => json({ error: 'Simulation locale' }, { status });
 const now = () => new Date().toISOString();
 
 export function mockApi() {
+  let settings = DEFAULT_ASSOCIATION;
   const files = new Map();
   function save(key, file) {
     const row = { key, filename: file.name, originalFilename: file.name, size: file.size,
@@ -44,6 +49,24 @@ export function mockApi() {
       } });
     }
     switch (path) {
+      case 'association': return json(settings);
+      case 'admin/association': {
+        const next = parseAssociation(await request.json());
+        if (!next) return error(400);
+        settings = next;
+        return json(settings);
+      }
+      case 'congress': return json({ congress: files.get(CONGRESS_KEY)?.row.congress ?? null });
+      case 'admin/congress': {
+        const body = await request.json();
+        const congress = parseCongress(body);
+        if (!congress) return error(400);
+        const row = files.get(CONGRESS_KEY)?.row;
+        if (!row) return error(404);
+        if (row.etag !== body.etag) return error(409);
+        Object.assign(row, { congress, etag: crypto.randomUUID(), lastModified: now() });
+        return json({ congress });
+      }
       case 'visit': return json({ count: 123 });
       case 'contact':
       case 'auth/logout':
@@ -102,7 +125,11 @@ export function mockApi() {
           return json({ item });
         }
         const r2Key = photo ? 'congres/' + key + '/' + unique : 'documents/' + key;
-        save(r2Key, file);
+        if (r2Key === CONGRESS_KEY) {
+          const congress = parseCongress({ date: form.get('congressDate'), location: form.get('congressLocation') });
+          if (!congress) return error(400);
+          Object.assign(save(r2Key, file), { congress, etag: crypto.randomUUID() });
+        } else save(r2Key, file);
         return json({ success: true, r2Key });
       }
       case 'admin/delete-document':
