@@ -46,6 +46,9 @@ const Index = () => {
   const { url: appelUrl, isAvailable: appelAvailable } = useDocumentUrl('appelPoetes');
   const { url: haikuUrl, isAvailable: haikuAvailable } = useDocumentUrl('haikuNadineNajman');
 
+  const BulletinAction = bulletinAvailable ? "a" : "button";
+  const bulletinProps = bulletinAvailable ? { href: bulletinUrl, download: true } : { disabled: true };
+
   useEffect(() => {
     // Increment visitor count at most once per UTC day per browser.
     const incrementVisitorCount = async () => {
@@ -217,11 +220,11 @@ const Index = () => {
           </p>
 
           <div className="pt-10 flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-6 mb-6">
-            <Button asChild className="bg-accent hover:bg-accent/90 text-accent-foreground text-base px-6 py-3 h-auto" disabled={!bulletinAvailable}>
-              <a href={bulletinUrl} download>
+            <Button asChild className="bg-accent hover:bg-accent/90 text-accent-foreground text-base px-6 py-3 h-auto max-w-full whitespace-normal">
+              <BulletinAction {...bulletinProps}>
                 <Download className="h-5 w-5 mr-2" />
                 Télécharger le bulletin d&apos;adhésion
-              </a>
+              </BulletinAction>
             </Button>
 
             <Button asChild variant="outline" className="text-base px-6 py-3 h-auto">
@@ -368,16 +371,14 @@ const Index = () => {
                   variant="outline"
                   className="w-full"
                   asChild
-                  disabled={!bulletinAvailable}
                 >
-                  <a
-                    href={bulletinUrl}
-                    download
+                  <BulletinAction
+                    {...bulletinProps}
                     className="flex items-center justify-center space-x-2"
                   >
                     <Download className="h-4 w-4" />
                     <span>Télécharger (PDF)</span>
-                  </a>
+                  </BulletinAction>
                 </Button>
               </CardContent>
             </Card>
@@ -570,11 +571,11 @@ const Index = () => {
                     </div>
 
                     <div className="mt-5 flex md:justify-end">
-                      <Button asChild variant="outline" disabled={!bulletinAvailable}>
-                        <a href={bulletinUrl} download>
+                      <Button asChild variant="outline" className="max-w-full h-auto whitespace-normal">
+                        <BulletinAction {...bulletinProps}>
                           <Download className="h-4 w-4 mr-2" />
                           Télécharger le bulletin d&apos;adhésion
-                        </a>
+                        </BulletinAction>
                       </Button>
                     </div>
 
