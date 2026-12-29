@@ -61,6 +61,15 @@ or `incertain-` simulate a refused or unconfirmed first upload respectively.
 This preview tests the UI with fixtures. It does not exercise Cloudflare,
 real authentication, storage or rate limits.
 
+In **Documents**, upload a sample registration PDF with a date and place.
+The congress page reads both from the registration object's R2 metadata.
+Existing PDFs without metadata need a one-time date and place entry if still
+current. Missing or past events show the waiting message after midnight in Paris.
+**Informations générales** edits public contact details, counts and prices
+in one KV record (`association:settings`). Changes can take time to propagate.
+The public page falls back to bundled defaults on a cold read failure. The admin
+requires a successful read. Contact form delivery remains separately configured.
+
 Vite alone does not serve the API. The Cloudflare command uses local storage;
 use a separate `--persist-to` directory for isolated tests. Never exercise the
 contact form's successful send path against production as a routine check.

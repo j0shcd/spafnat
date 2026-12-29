@@ -197,6 +197,7 @@ export default function AdminGuide() {
           Sur la gauche, vous verrez plusieurs sections :
         </p>
         <ol className="list-decimal list-inside space-y-1 text-lg text-foreground pl-2 mb-4">
+          <li><strong>Informations générales</strong> — Modifier les coordonnées publiques, les chiffres de l’association et les tarifs. Cliquez sur « Enregistrer » en bas de page. L’adresse de réception du formulaire de contact reste inchangée.</li>
           <li><strong>Documents</strong> — Gérer les PDFs téléchargeables</li>
           <li><strong>Photos</strong> — Gérer les photos de congrès</li>
           <li><strong>Concours</strong> — Gérer les règlements et palmarès</li>
@@ -211,7 +212,7 @@ export default function AdminGuide() {
         </p>
         <ul className="list-disc list-inside space-y-1 text-lg text-foreground pl-2 mb-4">
           <li><strong>Bulletin d'adhésion</strong> — Formulaire d'inscription annuelle</li>
-          <li><strong>Inscription Congrès</strong> — Formulaire d'inscription au congrès</li>
+          <li><strong>Inscription Congrès</strong> — Formulaire d'inscription au congrès. Indiquez la date et le lieu lors de l’envoi. Vous pouvez ensuite les corriger sans renvoyer le PDF. Le site retire automatiquement l’annonce après le jour du congrès, à minuit, heure de Paris.</li>
           <li><strong>Extrait de la Revue</strong> — Aperçu de la dernière revue publiée</li>
         </ul>
 
