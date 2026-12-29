@@ -17,6 +17,7 @@ interface ApiResponse<T = unknown> {
   data?: T;
   error?: string;
   details?: string[];
+  writeNotStarted?: boolean;
 }
 
 async function parseResponseBody(response: Response): Promise<unknown> {
@@ -116,6 +117,8 @@ async function adminFetch<T = unknown>(
 
     return {
       ok: response.ok,
+      writeNotStarted: photoWrite && !response.redirected && response.status === 429
+        && response.headers.get('X-SPAF-Write') === 'not-started',
       data: response.ok ? data : undefined,
       error: !response.ok ? getApiErrorMessage(response, data) : undefined,
       details: !response.ok ? getApiErrorDetails(data) : undefined,
@@ -226,7 +229,8 @@ export async function apiListPhotos(year: string): Promise<ApiResponse<PhotoFile
   });
 
   // Unwrap photos array from response
-  if (response.ok && response.data) {
+  if (response.ok) {
+    if (!Array.isArray(response.data?.photos)) return { ok: false };
     return { ...response, data: response.data.photos };
   }
   return { ...response, data: [] };
@@ -238,11 +242,12 @@ export async function apiUploadPhoto(file: File, year: string): Promise<ApiRespo
   formData.append('type', 'photo');
   formData.append('key', year);
 
-  const result = await adminFetch('/api/admin/upload', {
+  const result = await adminFetch<{ success?: boolean; ok?: boolean }>('/api/admin/upload', {
     method: 'POST',
     body: formData,
   });
-  if (result.ok) invalidateGalleryYear(Number(year));
+  if (!result.writeNotStarted) invalidateGalleryYear(Number(year));
+  if (result.ok && result.data?.success !== true && result.data?.ok !== true) return { ok: false };
   return result;
 }
 

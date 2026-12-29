@@ -88,6 +88,67 @@ describe('photo uploads', () => {
     expect(screen.getByRole('combobox')).toBeEnabled();
   });
 
+  it('lists all issues and retries only photos known not to have been sent', async () => {
+    const files = ['prepare.jpg', 'ok.jpg', 'unknown.jpg', 'paused.jpg', 'last.jpg'].map(name => photo(name));
+    vi.mocked(compressPhoto).mockRejectedValueOnce(new Error('decode failed'));
+    vi.mocked(apiUploadPhoto)
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: false, error: 'offline' })
+      .mockResolvedValueOnce({ ok: false, writeNotStarted: true })
+      .mockResolvedValueOnce({ ok: false, writeNotStarted: true });
+
+    selectPhotos(files);
+    await screen.findByText('last.jpg');
+    for (const file of files) {
+      if (file.name !== 'ok.jpg') expect(screen.getByText(file.name)).toBeInTheDocument();
+    }
+    expect(screen.queryByText('ok.jpg')).not.toBeInTheDocument();
+    expect(apiUploadPhoto).toHaveBeenCalledTimes(4);
+
+    await userEvent.click(screen.getByRole('button', { name: /Réessayer les envois/ }));
+    await waitFor(() => expect(screen.queryByText('last.jpg')).not.toBeInTheDocument());
+    const year = new Date().getFullYear().toString();
+    expect(vi.mocked(apiUploadPhoto).mock.calls.slice(4).map(([file, target]) => [file.name, target])).toEqual([
+      ['prepare.jpg', year], ['paused.jpg', year], ['last.jpg', year],
+    ]);
+    expect(screen.getByText('unknown.jpg')).toBeInTheDocument();
+    expect(screen.queryByText(/Réessayer les envois/)).not.toBeInTheDocument();
+  });
+
+  it('keeps an unconfirmed upload out of bulk retry even after a refused resend', async () => {
+    vi.mocked(apiUploadPhoto)
+      .mockRejectedValueOnce(new Error('connection lost'))
+      .mockResolvedValueOnce({ ok: false, writeNotStarted: true });
+    selectPhotos([photo('unknown.jpg')]);
+
+    const resend = () => screen.getByRole('button', { name: 'Renvoyer unknown.jpg' });
+    await waitFor(() => expect(resend()).toBeEnabled());
+    await userEvent.click(resend());
+    await waitFor(() => expect(apiUploadPhoto).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(resend()).toBeEnabled());
+    expect(screen.getByText('Envoi non confirmé')).toBeInTheDocument();
+    expect(screen.queryByText(/Réessayer les envois/)).not.toBeInTheDocument();
+
+    await userEvent.click(resend());
+    await waitFor(() => expect(screen.queryByText('unknown.jpg')).not.toBeInTheDocument());
+    expect(apiUploadPhoto).toHaveBeenCalledTimes(3);
+  });
+
+  it('requires a successful gallery refresh before resending an unconfirmed photo', async () => {
+    vi.mocked(apiListPhotos)
+      .mockResolvedValueOnce({ ok: true, data: [] })
+      .mockResolvedValueOnce({ ok: false });
+    vi.mocked(apiUploadPhoto).mockResolvedValueOnce({ ok: false });
+    selectPhotos([photo('unknown.jpg')]);
+
+    await screen.findByText('Impossible de charger les photos.');
+    const resend = screen.getByRole('button', { name: 'Renvoyer unknown.jpg' });
+    expect(resend).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    await waitFor(() => expect(resend).toBeEnabled());
+    expect(apiUploadPhoto).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects unsupported HEIC before any compression or upload', async () => {
     selectPhotos([new File(['heic'], 'photo.heic', { type: 'image/heic' })]);
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' })));
