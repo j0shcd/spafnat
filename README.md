@@ -52,6 +52,15 @@ npm run build
 npx wrangler pages dev dist --kv SPAF_KV --r2 SPAF_MEDIA
 ```
 
+For an isolated UI preview, run `npm run build && node scripts/preview-local.mjs`.
+Open http://127.0.0.1:4173/admin/login with `demo` / `demo`. Use sample files
+only. The mock API stores changes in memory and never sends contact mail.
+Restart the process to reset it. Add `--fail-gallery` to the Node command to
+fail the first gallery year request. Photo filenames starting with `pause-`
+or `incertain-` simulate a refused or unconfirmed first upload respectively.
+This preview tests the UI with fixtures. It does not exercise Cloudflare,
+real authentication, storage or rate limits.
+
 Vite alone does not serve the API. The Cloudflare command uses local storage;
 use a separate `--persist-to` directory for isolated tests. Never exercise the
 contact form's successful send path against production as a routine check.
