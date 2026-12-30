@@ -6,21 +6,22 @@
  * Large touch targets (min-h-[44px]) and large fonts (text-lg) for elderly user.
  */
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { FileText, Image, LogOut, Menu, Home, Award, HelpCircle, MapPin } from 'lucide-react';
+import { FileText, Image, LogOut, Menu, Home, Award, HelpCircle, MapPin, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useAuth } from '@/contexts/AuthContext';
 
 const navItems = [
   { to: '/admin/documents', label: 'Documents', icon: FileText },
   { to: '/admin/concours', label: 'Concours', icon: Award },
   { to: '/admin/photos', label: 'Photos', icon: Image },
+  { to: '/admin/informations', label: 'Informations générales', icon: Settings },
   { to: '/admin/delegations', label: 'Délégations', icon: MapPin },
 ];
 
-function Sidebar({ onBackToSite }: { onBackToSite: () => void }) {
+function Sidebar({ onBackToSite, onNavigate }: { onBackToSite: () => void; onNavigate?: () => void }) {
   const { logout } = useAuth();
 
   return (
@@ -32,6 +33,7 @@ function Sidebar({ onBackToSite }: { onBackToSite: () => void }) {
             <NavLink
               key={item.to}
               to={item.to}
+              onClick={onNavigate}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-4 py-3 min-h-[44px] text-lg rounded-md transition-colors ${
                   isActive
@@ -50,6 +52,7 @@ function Sidebar({ onBackToSite }: { onBackToSite: () => void }) {
       <div className="p-4 border-t space-y-2">
         <NavLink
           to="/admin/guide"
+          onClick={onNavigate}
           className={({ isActive }) =>
             `flex items-center gap-3 px-4 py-3 min-h-[44px] text-lg rounded-md transition-colors ${
               isActive
@@ -103,16 +106,16 @@ export function AdminLayout() {
             {/* Mobile hamburger */}
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild className="lg:hidden">
-                <Button variant="ghost" size="icon">
+                <Button variant="ghost" size="icon" aria-label="Menu">
                   <Menu className="h-6 w-6" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-64 p-0">
+              <SheetContent side="left" className="w-64 overflow-y-auto p-0">
                 <div className="py-4">
-                  <h2 className="px-4 text-xl font-serif-title font-bold text-primary mb-4">
+                  <SheetTitle className="px-4 text-xl font-serif-title font-bold text-primary mb-4">
                     Administration SPAF
-                  </h2>
-                  <Sidebar onBackToSite={handleBackToSite} />
+                  </SheetTitle>
+                  <Sidebar onBackToSite={handleBackToSite} onNavigate={() => setMobileMenuOpen(false)} />
                 </div>
               </SheetContent>
             </Sheet>
@@ -153,7 +156,9 @@ export function AdminLayout() {
 
         {/* Main content */}
         <main className="flex-1 overflow-auto">
-          <Outlet />
+          <Suspense fallback={null}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

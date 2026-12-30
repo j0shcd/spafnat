@@ -1,3 +1,4 @@
+import { formatPrice } from "@/config/association";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,11 +9,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import spafLogo from "@/assets/spaf-logo.png";
 import { DOCUMENTS } from "@/config/documents";
-import { CONTACT_EMAIL } from "@/config/contact";
+import { AssociationContext } from "@/contexts/AssociationContext";
 import { toast } from "@/hooks/use-toast";
-import { useState, useEffect } from "react";
+import { useContext, useState, useEffect } from "react";
 import { useDocumentUrl } from "@/hooks/useDocumentUrl";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { warmRevuePreview } from "@/lib/revuePrefetch";
 
 const VISIT_DAY_STORAGE_KEY = 'spaf_visit_last_utc_day';
@@ -29,7 +30,7 @@ function parseStoredCount(value: string | null): number | null {
 }
 
 const Index = () => {
-  const navigate = useNavigate();
+  const association = useContext(AssociationContext);
   const [visitorCount, setVisitorCount] = useState<number | null>(null);
   const [formData, setFormData] = useState({
     name: '',
@@ -45,6 +46,9 @@ const Index = () => {
   const { url: bulletinUrl, isAvailable: bulletinAvailable } = useDocumentUrl('bulletinAdhesion');
   const { url: appelUrl, isAvailable: appelAvailable } = useDocumentUrl('appelPoetes');
   const { url: haikuUrl, isAvailable: haikuAvailable } = useDocumentUrl('haikuNadineNajman');
+
+  const BulletinAction = bulletinAvailable ? "a" : "button";
+  const bulletinProps = bulletinAvailable ? { href: bulletinUrl, download: true } : { disabled: true };
 
   useEffect(() => {
     // Increment visitor count at most once per UTC day per browser.
@@ -98,6 +102,7 @@ const Index = () => {
 
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitSuccess(false);
     setIsSubmitting(true);
 
     try {
@@ -216,11 +221,11 @@ const Index = () => {
           </p>
 
           <div className="pt-10 flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-6 mb-6">
-            <Button asChild className="bg-accent hover:bg-accent/90 text-accent-foreground text-base px-6 py-3 h-auto" disabled={!bulletinAvailable}>
-              <a href={bulletinUrl} download>
+            <Button asChild className="bg-accent hover:bg-accent/90 text-accent-foreground text-base px-6 py-3 h-auto max-w-full whitespace-normal">
+              <BulletinAction {...bulletinProps}>
                 <Download className="h-5 w-5 mr-2" />
                 Télécharger le bulletin d&apos;adhésion
-              </a>
+              </BulletinAction>
             </Button>
 
             <Button asChild variant="outline" className="text-base px-6 py-3 h-auto">
@@ -245,13 +250,13 @@ const Index = () => {
           <div className={`grid grid-cols-1 gap-6 mb-8 ${visitorCount !== null ? 'md:grid-cols-3' : 'md:grid-cols-2 max-w-2xl mx-auto'}`}>
             <Card className="text-center">
               <CardContent className="p-6">
-                <div className="text-3xl font-serif-title font-bold text-accent mb-2">11</div>
+                <div className="text-3xl font-serif-title font-bold text-accent mb-2">{association.regions}</div>
                 <p className="font-sans text-muted-foreground">Régions représentées</p>
               </CardContent>
             </Card>
             <Card className="text-center">
               <CardContent className="p-6">
-                <div className="text-3xl font-serif-title font-bold text-accent mb-2">700+</div>
+                <div className="text-3xl font-serif-title font-bold text-accent mb-2">{association.members}+</div>
                 <p className="font-sans text-muted-foreground">Membres</p>
               </CardContent>
             </Card>
@@ -299,7 +304,7 @@ const Index = () => {
               return (
                 <Card
                   key={index}
-                  className="hover:shadow-lg transition-all duration-300 group cursor-pointer"
+                  className="relative hover:shadow-lg transition-all duration-300 group cursor-pointer"
                   onMouseEnter={activity.link === "/revue" ? () => void warmRevuePreview() : undefined}
                   onTouchStart={activity.link === "/revue" ? () => void warmRevuePreview() : undefined}
                 >
@@ -322,9 +327,11 @@ const Index = () => {
                       onMouseEnter={activity.link === "/revue" ? () => void warmRevuePreview() : undefined}
                       onFocus={activity.link === "/revue" ? () => void warmRevuePreview() : undefined}
                       onTouchStart={activity.link === "/revue" ? () => void warmRevuePreview() : undefined}
-                      onClick={() => navigate(activity.link)}
+                      asChild
                     >
-                      {activity.cta}
+                      <Link to={activity.link} className="after:absolute after:inset-0">
+                        {activity.cta}
+                      </Link>
                     </Button>
                   </CardContent>
                 </Card>
@@ -367,16 +374,14 @@ const Index = () => {
                   variant="outline"
                   className="w-full"
                   asChild
-                  disabled={!bulletinAvailable}
                 >
-                  <a
-                    href={bulletinUrl}
-                    download
+                  <BulletinAction
+                    {...bulletinProps}
                     className="flex items-center justify-center space-x-2"
                   >
                     <Download className="h-4 w-4" />
                     <span>Télécharger (PDF)</span>
-                  </a>
+                  </BulletinAction>
                 </Button>
               </CardContent>
             </Card>
@@ -562,18 +567,18 @@ const Index = () => {
 
                   <div className="shrink-0 md:text-right">
                     <div className="font-serif-title text-4xl md:text-5xl font-bold text-primary leading-none">
-                      40€
+                      {formatPrice(association.combined)}€
                     </div>
                     <div className="font-sans text-xs text-muted-foreground mt-2">
                       par an
                     </div>
 
                     <div className="mt-5 flex md:justify-end">
-                      <Button asChild variant="outline" disabled={!bulletinAvailable}>
-                        <a href={bulletinUrl} download>
+                      <Button asChild variant="outline" className="max-w-full h-auto whitespace-normal">
+                        <BulletinAction {...bulletinProps}>
                           <Download className="h-4 w-4 mr-2" />
                           Télécharger le bulletin d&apos;adhésion
-                        </a>
+                        </BulletinAction>
                       </Button>
                     </div>
 
@@ -601,29 +606,29 @@ const Index = () => {
                       <div className="space-y-3 pt-2">
                         <div className="flex justify-between gap-6">
                           <span className="font-sans text-sm">Adhésion (sans revue)</span>
-                          <span className="font-sans text-sm font-semibold">24€</span>
+                          <span className="font-sans text-sm font-semibold">{formatPrice(association.membership)}€</span>
                         </div>
                         <div className="flex justify-between gap-6">
                           <span className="font-sans text-sm">Abonnement revue (sans adhésion)</span>
-                          <span className="font-sans text-sm font-semibold">33€</span>
+                          <span className="font-sans text-sm font-semibold">{formatPrice(association.subscription)}€</span>
                         </div>
                         <div className="flex justify-between gap-6">
                           <span className="font-sans text-sm">Abonnement et adhésion</span>
-                          <span className="font-sans text-sm font-semibold">40€</span>
+                          <span className="font-sans text-sm font-semibold">{formatPrice(association.combined)}€</span>
                         </div>
                         <div className="flex justify-between gap-6">
                           <span className="font-sans text-sm">Membre bienfaiteur</span>
-                          <span className="font-sans text-sm font-semibold">60€</span>
+                          <span className="font-sans text-sm font-semibold">{formatPrice(association.benefactor)}€</span>
                         </div>
                         <div className="flex justify-between gap-6">
                           <span className="font-sans text-sm">Couple</span>
-                          <span className="font-sans text-sm font-semibold">48€</span>
+                          <span className="font-sans text-sm font-semibold">{formatPrice(association.couple)}€</span>
                         </div>
                         <div className="flex justify-between gap-6">
                           <span className="font-sans text-sm">
-                            Le numéro <span className="text-muted-foreground">( + 5€ frais d&apos;envoi )</span>
+                            Le numéro <span className="text-muted-foreground">( + {formatPrice(association.postage)}€ frais d&apos;envoi )</span>
                           </span>
-                          <span className="font-sans text-sm font-semibold">12€</span>
+                          <span className="font-sans text-sm font-semibold">{formatPrice(association.issue)}€</span>
                         </div>
                       </div>
                     </AccordionContent>
@@ -640,7 +645,7 @@ const Index = () => {
                       Membre bienfaiteur (adhésion + abonnement + soutien).
                     </p>
                   </div>
-                  <div className="font-serif-title text-2xl font-bold text-primary">60€</div>
+                  <div className="font-serif-title text-2xl font-bold text-primary">{formatPrice(association.benefactor)}€</div>
                 </div>
               </div>
             </CardContent>
@@ -670,7 +675,7 @@ const Index = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <form onSubmit={handleContactSubmit} className="space-y-4 pt-4">
+                <form onChange={() => setSubmitSuccess(false)} onSubmit={handleContactSubmit} className="space-y-4 pt-4">
                   {/* Honeypot field - hidden from humans, traps bots */}
                   <input
                     type="text"
@@ -762,18 +767,18 @@ const Index = () => {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
-                    <h4 className="font-sans font-semibold text-foreground">Pascal Lecordier</h4>
+                    <h4 className="font-sans font-semibold text-foreground">{association.firstName} {association.lastName}</h4>
                   </div>
                   <div className="space-y-3">
                     <div className="flex items-center space-x-3">
                       <Mail className="h-4 w-4 text-accent" />
-                      <span className="font-sans text-sm">{CONTACT_EMAIL}</span>
+                      <span className="font-sans text-sm">{association.email}</span>
                     </div>
                     <div className="flex items-start space-x-3">
                       <MapPin className="h-4 w-4 text-accent mt-1" />
                       <div className="font-sans text-sm">
-                        <p>11 rue Juliette Récamier</p>
-                        <p>69130 Écully</p>
+                        <p>{association.address}</p>
+                        <p>{association.postalCode} {association.city}</p>
                         <p>France</p>
                       </div>
                     </div>

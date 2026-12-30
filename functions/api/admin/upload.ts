@@ -8,6 +8,7 @@ import {
   isFileLike,
 } from '../../lib/file-validation';
 import { DOCUMENTS, REVUE_DOCUMENT_FILENAME, REVUE_COVER_FILENAME } from '../../../src/config/documents';
+import { CONGRESS_FILENAME, congressMetadata, parseCongress } from '../../../src/config/congress';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 const MAX_COVER_FILE_SIZE = 2 * 1024 * 1024; // 2 MB
@@ -24,6 +25,7 @@ const ALLOWED_DOCUMENT_FILENAMES = new Set(
  *  - file: File to upload
  *  - type: "document" or "photo"
  *  - key: Document key (for documents) or year (for photos)
+ *  - congressDate and congressLocation for the registration PDF
  *
  * Protected by admin middleware
  */
@@ -133,6 +135,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
     }
 
+    const registration = type === 'document' && key === CONGRESS_FILENAME;
+    const congress = registration ? parseCongress({
+      date: formData.get('congressDate'),
+      location: formData.get('congressLocation'),
+    }) : null;
+    if (registration && !congress) {
+      return jsonResponse({ error: 'Vérifiez la date et le lieu du congrès.' }, 400);
+    }
+
     // 7. Upload to R2
     console.log('Uploading to R2:', { r2Key, size: file.size, type: file.type });
 
@@ -154,7 +165,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
     const metadata: R2PutOptions = {
       httpMetadata: { contentType: file.type },
-      customMetadata: { originalFilename: file.name, uploadedAt, uploadVersion },
+      customMetadata: {
+        originalFilename: file.name, uploadedAt, uploadVersion,
+        ...(congress && congressMetadata(congress)),
+      },
     };
     if (type === 'photo') {
       r2Key = await putNewR2Object(env.SPAF_MEDIA, r2Key, arrayBuffer, metadata);

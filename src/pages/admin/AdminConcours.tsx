@@ -203,7 +203,7 @@ export default function AdminConcours() {
 
     return (
       <TabsContent value={category} className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-y-3">
           <div>
             <h2 className="text-2xl font-serif-title font-bold text-primary">
               {categoryConfig.label}
@@ -338,7 +338,7 @@ export default function AdminConcours() {
       </div>
 
       <Tabs defaultValue="reglements" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid h-auto w-full grid-cols-1 sm:h-10 sm:grid-cols-3">
           <TabsTrigger value="reglements">Règlements</TabsTrigger>
           <TabsTrigger value="palmares-poetique">Palmarès Poétique</TabsTrigger>
           <TabsTrigger value="palmares-artistique">Palmarès Artistique</TabsTrigger>

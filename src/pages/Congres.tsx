@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Download, Calendar, MapPin, ChevronLeft, ChevronRight, Image as ImageIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DOCUMENTS } from "@/config/documents";
-import { useDocumentUrl } from "@/hooks/useDocumentUrl";
+import { isCongressUpcoming, parseCongress, type Congress } from "@/config/congress";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import {
   fetchGalleryYear,
@@ -25,47 +25,91 @@ function getInitialPhotoBatchSize(): number {
 }
 
 const Congres = () => {
+  const [congress, setCongress] = useState<Congress | null>(null);
+  useEffect(() => {
+    let pending: AbortController | undefined;
+    async function refresh() {
+      pending?.abort();
+      pending = new AbortController();
+      const { signal } = pending;
+      try {
+        const response = await fetch('/api/congress', { cache: 'no-store', signal });
+        if (!response.ok) return;
+        const event = parseCongress((await response.json()).congress);
+        if (!signal.aborted) setCongress(event && isCongressUpcoming(event) ? event : null);
+      } catch {
+        // Keep the last known event until expiry or the next successful read.
+      }
+    }
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => {
+      pending?.abort();
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!congress) return;
+    let timer: number;
+    function checkDate() {
+      if (congress && !isCongressUpcoming(congress)) setCongress(null);
+      else timer = window.setTimeout(checkDate, 60000 - Date.now() % 60000);
+    }
+    checkDate();
+    return () => window.clearTimeout(timer);
+  }, [congress]);
+
+  const congressDate = congress && new Date(congress.date).toLocaleDateString('fr-FR', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  }).replace(/ [a-zéû]/, initial => initial.toUpperCase());
+
   const [availableYears, setAvailableYears] = useState<number[]>([]);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<number | null>(null);
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [isLoadingPhotos, setIsLoadingPhotos] = useState(false);
   const [isLoadingYears, setIsLoadingYears] = useState(true);
+  const [yearsFailed, setYearsFailed] = useState(false);
+  const [photosFailed, setPhotosFailed] = useState(false);
+  const [yearsAttempt, retryYears] = useState(0);
+  const [photosAttempt, retryPhotos] = useState(0);
   const [requestedPhotoCount, setRequestedPhotoCount] = useState(0);
   const initialPhotoBatchSize = useMemo(() => getInitialPhotoBatchSize(), []);
 
-  // Get R2-aware URL for inscription document
-  const { url: inscriptionUrl, isAvailable: inscriptionAvailable } = useDocumentUrl('inscriptionCongres');
-
   // Fetch available years on mount
   useEffect(() => {
+    let active = true;
+    setIsLoadingYears(true);
+    setYearsFailed(false);
     const fetchYears = async () => {
       try {
         const response = await fetch('/api/gallery/years');
-        if (response.ok) {
-          const data = await response.json();
-          const years = data.years || [];
-          setAvailableYears(years);
-          // Set default to most recent year, or null if no years
-          if (years.length > 0) {
-            setSelectedYear(years[0]);
-          }
+        const data = response.ok ? await response.json() : null;
+        if (!active) return;
+        if (!Array.isArray(data?.years) || !data.years.every(Number.isInteger)) {
+          setYearsFailed(true);
+          return;
         }
-      } catch (error) {
-        console.error('Failed to fetch available years:', error);
+        setAvailableYears(data.years);
+        setSelectedYear(data.years[0] ?? null);
+      } catch {
+        if (active) setYearsFailed(true);
       } finally {
-        setIsLoadingYears(false);
+        if (active) setIsLoadingYears(false);
       }
     };
 
-    fetchYears();
-  }, []);
+    void fetchYears();
+    return () => { active = false; };
+  }, [yearsAttempt]);
 
   // Fetch photos when selectedYear changes
   useEffect(() => {
     if (selectedYear === null) return;
     let isMounted = true;
     const targetYear = selectedYear;
+    setPhotosFailed(false);
 
     const cached = getCachedGalleryYear(targetYear);
     if (cached) {
@@ -85,7 +129,7 @@ const Congres = () => {
         setPhotos(data.photos || []);
         prefetchGalleryImages(data.photos.map((photo) => photo.url), initialPhotoBatchSize + 2, 2);
       } else {
-        console.error('Failed to fetch photos:', { year: targetYear });
+        setPhotosFailed(true);
         setPhotos([]);
       }
       setIsLoadingPhotos(false);
@@ -96,7 +140,7 @@ const Congres = () => {
     return () => {
       isMounted = false;
     };
-  }, [selectedYear, initialPhotoBatchSize]);
+  }, [selectedYear, initialPhotoBatchSize, photosAttempt]);
 
   const currentYearPhotos = photos;
 
@@ -134,6 +178,16 @@ const Congres = () => {
     }
   };
 
+  const galleryError = (
+    <div role="alert" className="space-y-3 text-center">
+      <p>Impossible de charger les photos.</p>
+      <Button variant="outline" onClick={() => {
+        if (yearsFailed) retryYears(n => n + 1);
+        else retryPhotos(n => n + 1);
+      }}>Réessayer</Button>
+    </div>
+  );
+
   return (
     <>
     <PageBreadcrumb currentPage="Congrès National" />
@@ -150,51 +204,51 @@ const Congres = () => {
           </p>
         </header>
 
-        {/* Next Congress Event Card - MOVED TO TOP */}
+        {/* Congress event */}
         <Card className="mb-12 bg-gradient-to-r from-accent/10 to-artistic-yellow/10 border-accent/30">
           <CardHeader>
-            <div className="flex items-center space-x-2 mb-2">
-              <Calendar className="h-5 w-5 text-accent" />
-              <Badge variant="secondary" className="bg-accent text-accent-foreground">
-                Prochain événement
-              </Badge>
-            </div>
+            {congress && (
+              <div className="flex items-center space-x-2 mb-2">
+                <Calendar className="h-5 w-5 text-accent" />
+                <Badge variant="secondary" className="bg-accent text-accent-foreground">
+                  Prochain événement
+                </Badge>
+              </div>
+            )}
             <CardTitle className="font-serif-title text-3xl text-primary">
-              Congrès National 2026
+              {!congress ? "Prochain congrès national" : `Congrès National ${congress.date.slice(0, 4)}`}
             </CardTitle>
             <CardDescription className="font-sans text-lg">
-              L&apos;événement phare de l&apos;année artistique française
+              {!congress
+                ? "Les informations concernant le prochain congrès national de la SPAF seront publiées ici dès qu’elles seront disponibles."
+                : "L'événement phare de l'année artistique française"}
             </CardDescription>
           </CardHeader>
-          <CardContent className="font-sans space-y-4">
-            <div className="flex items-center space-x-2 text-foreground">
-              <MapPin className="h-4 w-4 text-accent" />
-              <span className="font-medium">Villers-sur-Mer</span>
-            </div>
-            <div className="flex items-center space-x-2 text-foreground">
-              <Calendar className="h-4 w-4 text-accent" />
-              <span className="font-medium">26 Septembre 2026</span>
-            </div>
+          {congress && (
+            <CardContent className="font-sans space-y-4">
+              <div className="flex items-center space-x-2 text-foreground">
+                <MapPin className="h-4 w-4 text-accent" />
+                <span className="font-medium">{congress.location}</span>
+              </div>
+              <div className="flex items-center space-x-2 text-foreground">
+                <Calendar className="h-4 w-4 text-accent" />
+                <span className="font-medium">{congressDate}</span>
+              </div>
 
-            {/* Registration Download Button */}
-            <Button
-              variant="default"
-              className="bg-accent hover:bg-accent/90 text-accent-foreground flex items-center space-x-2"
-              disabled={!inscriptionAvailable}
-              onClick={() => {
-                if (inscriptionAvailable) {
-                  window.open(inscriptionUrl, '_blank');
-                }
-              }}
-            >
-              <Download className="h-4 w-4" />
-              <span>
-                {inscriptionAvailable
-                  ? DOCUMENTS.inscriptionCongres.label
-                  : "Inscription - Bientôt disponible"}
-              </span>
-            </Button>
-          </CardContent>
+              <Button
+                variant="default"
+                className="bg-accent hover:bg-accent/90 text-accent-foreground flex items-center space-x-2"
+                onClick={() => {
+                  if (isCongressUpcoming(congress)) {
+                    window.open('/api/media' + DOCUMENTS.inscriptionCongres.path, '_blank', 'noopener');
+                  }
+                }}
+              >
+                <Download className="h-4 w-4" />
+                <span>{DOCUMENTS.inscriptionCongres.label}</span>
+              </Button>
+            </CardContent>
+          )}
         </Card>
 
         {/* Photo Gallery Section */}
@@ -215,7 +269,7 @@ const Congres = () => {
                   <Skeleton key={i} className="aspect-square rounded-lg" />
                 ))}
               </div>
-            ) : availableYears.length === 0 ? (
+            ) : yearsFailed ? galleryError : availableYears.length === 0 ? (
               // No years with photos
               <div className="py-16 text-center bg-muted/30 rounded-lg border-2 border-dashed border-muted-foreground/20">
                 <ImageIcon className="h-16 w-16 text-muted-foreground/40 mx-auto mb-4" />
@@ -265,6 +319,8 @@ const Congres = () => {
                         <Skeleton key={i} className="aspect-square rounded-lg" />
                       ))}
                     </div>
+                  ) : photosFailed ? galleryError : currentYearPhotos.length === 0 ? (
+                    <p className="text-center">Aucune photo pour l’année {selectedYear}</p>
                   ) : (
                 // Photo grid (when photos are available)
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -300,7 +356,8 @@ const Congres = () => {
                           </div>
                         </button>
                       </DialogTrigger>
-                      <DialogContent className="max-w-4xl p-6">
+                      <DialogContent className="max-w-4xl max-h-[95dvh] overflow-y-auto p-6 max-sm:px-2">
+                        <DialogTitle className="sr-only">Congrès {selectedYear} - Photo {(selectedPhoto ?? 0) + 1}</DialogTitle>
                         <div className="flex flex-col items-center">
                           {/* Main image - fixed height container to prevent layout shifts */}
                           <div className="w-full h-[70vh] flex items-center justify-center mb-4">
@@ -314,7 +371,7 @@ const Congres = () => {
                           </div>
 
                           {/* Navigation and download controls - fixed position */}
-                          <div className="flex items-center justify-between w-full gap-4">
+                          <div className="flex items-center justify-between w-full gap-4 max-sm:gap-1">
                             <Button
                               variant="outline"
                               size="sm"

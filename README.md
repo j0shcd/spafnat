@@ -52,6 +52,24 @@ npm run build
 npx wrangler pages dev dist --kv SPAF_KV --r2 SPAF_MEDIA
 ```
 
+For an isolated UI preview, run `npm run build && node scripts/preview-local.mjs`.
+Open http://127.0.0.1:4173/admin/login with `demo` / `demo`. Use sample files
+only. The mock API stores changes in memory and never sends contact mail.
+Restart the process to reset it. Add `--fail-gallery` to the Node command to
+fail the first gallery year request. Photo filenames starting with `pause-`
+or `incertain-` simulate a refused or unconfirmed first upload respectively.
+This preview tests the UI with fixtures. It does not exercise Cloudflare,
+real authentication, storage or rate limits.
+
+In **Documents**, upload a sample registration PDF with a date and place.
+The congress page reads both from the registration object's R2 metadata.
+Existing PDFs without metadata need a one-time date and place entry if still
+current. Missing or past events show the waiting message after midnight in Paris.
+**Informations générales** edits public contact details, counts and prices
+in one KV record (`association:settings`). Changes can take time to propagate.
+The public page falls back to bundled defaults on a cold read failure. The admin
+requires a successful read. Contact form delivery remains separately configured.
+
 Vite alone does not serve the API. The Cloudflare command uses local storage;
 use a separate `--persist-to` directory for isolated tests. Never exercise the
 contact form's successful send path against production as a routine check.
@@ -65,6 +83,13 @@ Dashboard. `wrangler.toml` contains local-development settings, not proof of
 production configuration. Keep `.dev.vars` untracked. Set `ALLOWED_ORIGINS`
 explicitly per deployment; production should use
 `https://spafnat.com,https://www.spafnat.com`.
+
+Before release, use the Pages dashboard to check that private preview URLs
+require sign-in, that preview KV and R2 resources are separate, and that
+preview cannot deliver production mail. Check the production Pages hostname
+as well as both custom domains for equivalent API protections. Record which
+hostnames enforce blocking and which only log requests. A successful static
+build check says nothing about these settings.
 
 ## Local secrets and password setup
 
@@ -199,11 +224,16 @@ zero operating cost remains a hard constraint.
 
 ### Matt Pocock: Standards
 
-One baseline finding: AGENTS.md requires throttling on all writes, but the admin
-middleware checks authentication/session only. Authenticated write quotas remain
-missing. Adding per-file KV writes also consumes the shared free allowance and
-would still not provide atomic enforcement. This is unresolved, not a Standards
-pass. Normal 180-photo batches must remain possible.
+After session verification the admin middleware shares a burst of 600 write
+attempts across the single account’s sessions within each running isolate. A
+full allowance covers uploading, deleting and replacing 180 photos plus 60
+edits. One attempt refills per second. Rejected writes return HTTP 429 with Retry-After in seconds.
+Reads remain available. Failed attempts count, so larger batches can run out of
+allowance. Photo uploads and deletions keep the editor informed while waiting
+one second to repeat a write denied before dispatch. This happens once only
+when the middleware confirms the write never started and the session is
+unchanged. Lost responses, unmarked errors and other writes never trigger
+automatic resubmission. Batch summaries count unresolved items as failures. No extra KV or R2 writes are required.
 
 ### Matt Pocock: Spec
 
@@ -223,9 +253,9 @@ Standards: **1 retained finding**. Spec: **4 findings fixed**.
   presented as a distributed fix. [Cloudflare's KV consistency contract](https://developers.cloudflare.com/kv/concepts/how-kv-works/)
   and [concurrent-write warning](https://developers.cloudflare.com/kv/api/write-key-value-pairs/)
   explain these boundaries.
-- **Admin quotas:** the documented all-writes throttling target is not met. A valid
-  admin token can generate repeated storage operations. No additional account
-  rules were installed, and their availability/entitlements were not verified.
+- **Admin quotas:** each isolate starts with its own full allowance. Restarts
+  or distributed traffic can exceed the local limit. The global quota remains
+  unresolved. Verify any edge rules independently before relying on them.
 - **Deployment evidence:** production bindings, permissions, secrets, billing,
   remote archive contents, deployed revision and deployed headers were not audited.
   No production data, mail, accounts or infrastructure were changed. The existing

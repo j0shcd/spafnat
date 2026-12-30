@@ -43,11 +43,12 @@ const Header = () => {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex space-x-8">
+          <nav className="hidden lg:flex space-x-8">
             {navigation.map((item) => (
               <Link
                 key={item.path}
                 to={item.path}
+                aria-current={isActive(item.path) ? "page" : undefined}
                 onMouseEnter={shouldWarmRevue(item.path) ? () => void warmRevuePreview() : undefined}
                 onFocus={shouldWarmRevue(item.path) ? () => void warmRevuePreview() : undefined}
                 onTouchStart={shouldWarmRevue(item.path) ? () => void warmRevuePreview() : undefined}
@@ -66,7 +67,10 @@ const Header = () => {
           <Button
             variant="ghost"
             size="sm"
-            className="md:hidden"
+            className="lg:hidden"
+            aria-label="Menu"
+            aria-expanded={isMenuOpen}
+            aria-controls={isMenuOpen ? "mobile-navigation" : undefined}
             onClick={() => setIsMenuOpen(!isMenuOpen)}
           >
             {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -75,12 +79,13 @@ const Header = () => {
 
         {/* Mobile Navigation */}
         {isMenuOpen && (
-          <div className="md:hidden pb-4">
-            <nav className="flex flex-col space-y-2">
+          <div className="lg:hidden pb-4">
+            <nav id="mobile-navigation" className="flex flex-col space-y-2">
               {navigation.map((item) => (
                 <Link
                   key={item.path}
                   to={item.path}
+                  aria-current={isActive(item.path) ? "page" : undefined}
                   onClick={() => setIsMenuOpen(false)}
                   onMouseEnter={shouldWarmRevue(item.path) ? () => void warmRevuePreview() : undefined}
                   onFocus={shouldWarmRevue(item.path) ? () => void warmRevuePreview() : undefined}

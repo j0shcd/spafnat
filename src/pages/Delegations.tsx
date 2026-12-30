@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { MapPin } from "lucide-react";
-import { CONTACT_EMAIL } from "@/config/contact";
+import { AssociationContext } from "@/contexts/AssociationContext";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { DEFAULT_DELEGATIONS, type Delegation } from "@/config/delegations";
 
 const Delegations = () => {
+  const association = useContext(AssociationContext);
   const [delegations, setDelegations] = useState<Delegation[]>(DEFAULT_DELEGATIONS);
 
   useEffect(() => {
@@ -110,7 +111,7 @@ const Delegations = () => {
                 Nos délégations régionales sont le cœur battant de la SPAF sur le territoire. 
                 Chaque délégation organise des événements locaux, anime des ateliers d'écriture, 
                 et maintient le lien entre les artistes de sa région. Elles constituent un réseau 
-                de plus de 700 membres actifs à travers la France.
+                de plus de {association.members} membres actifs à travers la France.
               </p>
             </div>
           </CardContent>
@@ -175,7 +176,7 @@ const Delegations = () => {
             </p>
             <div className="space-x-4">
               <Button variant="outline" asChild className="text-primary hover:text-primary-foreground">
-                <a href={`mailto:${CONTACT_EMAIL}`}>
+                <a href={`mailto:${association.email}`}>
                   Devenir délégué
                 </a>
               </Button>

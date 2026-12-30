@@ -41,9 +41,10 @@ export async function fetchGalleryYear(year: number): Promise<GalleryYearRespons
       }
 
       const data = (await response.json()) as GalleryYearResponse;
+      if (!Array.isArray(data.photos) || data.photos.some(photo => !photo?.key)) return null;
       const normalized: GalleryYearResponse = {
-        photos: Array.isArray(data.photos) ? data.photos : [],
-        count: Number.isFinite(data.count) ? data.count : (Array.isArray(data.photos) ? data.photos.length : 0),
+        photos: data.photos,
+        count: Number.isFinite(data.count) ? data.count : data.photos.length,
         year: data.year || String(year),
       };
 

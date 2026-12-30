@@ -1,8 +1,10 @@
+import { useContext } from "react";
 import { MapPin, Mail, Download } from "lucide-react";
-import { CONTACT_EMAIL } from "@/config/contact";
+import { AssociationContext } from "@/contexts/AssociationContext";
 import { useDocumentUrl } from "@/hooks/useDocumentUrl";
 
 const Footer = () => {
+  const association = useContext(AssociationContext);
   // Get R2-aware URL for confidentialité document
   const { url: confidentialiteUrl, isAvailable: confidentialiteAvailable } = useDocumentUrl('formulaireConfidentialite');
 
@@ -24,14 +26,14 @@ const Footer = () => {
                   <p>86360 Chasseneuil du Poitou</p>
                   <p>France</p>
                   <p className="text-sm opacity-90 mt-2">
-                    <strong>Important :</strong> Pour tout courrier, l'adresser au Président Lecordier Pascal, 11 rue Juliette Récamier, 69130 Écully. Il n'y a pas de permanence au siège social.
+                    <strong>Important :</strong> Pour tout courrier, l'adresser au Président {association.lastName} {association.firstName}, {association.address}, {association.postalCode} {association.city}. Il n'y a pas de permanence au siège social.
                   </p>
                 </div>
               </div>
               <div className="flex items-center space-x-3">
                 <Mail className="h-5 w-5 text-artistic-yellow" />
-                <a href={`mailto:${CONTACT_EMAIL}`} className="font-sans hover:opacity-80 transition-opacity">
-                  {CONTACT_EMAIL}
+                <a href={`mailto:${association.email}`} className="font-sans hover:opacity-80 transition-opacity">
+                  {association.email}
                 </a>
               </div>
               <div className="flex items-center space-x-3">

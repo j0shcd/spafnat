@@ -80,7 +80,7 @@ function hasNewDelegationContent(delegation: DelegationForm): boolean {
 }
 
 export default function AdminDelegations() {
-  const [delegations, setDelegations] = useState<DelegationForm[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, DelegationForm>>({});
   const [savedDelegations, setSavedDelegations] = useState<Delegation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [savingKey, setSavingKey] = useState<string | null>(null);
@@ -89,11 +89,6 @@ export default function AdminDelegations() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedDelegation, setSelectedDelegation] = useState<Delegation | null>(null);
   const [expandedWebsiteFields, setExpandedWebsiteFields] = useState<Set<string>>(new Set());
-
-  const setCanonicalDelegations = useCallback((items: Delegation[]) => {
-    setDelegations(items);
-    setSavedDelegations(items);
-  }, []);
 
   const loadDelegations = useCallback(async () => {
     setIsLoading(true);
@@ -109,19 +104,21 @@ export default function AdminDelegations() {
       return;
     }
 
-    setCanonicalDelegations(response.data || []);
-  }, [setCanonicalDelegations]);
+    setSavedDelegations(response.data || []);
+  }, []);
 
   useEffect(() => {
     loadDelegations();
   }, [loadDelegations]);
 
-  const updateDelegation = (key: string, updates: Partial<DelegationForm>) => {
-    setDelegations((current) =>
-      current.map((delegation) =>
-        getFormKey(delegation) === key ? { ...delegation, ...updates } : delegation
-      )
-    );
+  const updateDelegation = (saved: Delegation, updates: Partial<DelegationForm>) => {
+    setDrafts((current) => {
+      const draft = { ...(current[saved.id] ?? saved), ...updates };
+      const next = { ...current };
+      if (hasDelegationChanged(draft, saved)) next[saved.id] = draft;
+      else delete next[saved.id];
+      return next;
+    });
   };
 
   const updateNewDelegation = (updates: Partial<DelegationForm>) => {
@@ -164,8 +161,14 @@ export default function AdminDelegations() {
     setSavingKey(null);
 
     if (response.ok && response.data?.delegations) {
-      setCanonicalDelegations(response.data.delegations);
-      if (!delegation.id) {
+      setSavedDelegations(response.data.delegations);
+      if (delegation.id) {
+        setDrafts((current) => {
+          const next = { ...current };
+          delete next[key];
+          return next;
+        });
+      } else {
         setAddDialogOpen(false);
         setNewDelegation(createBlankDelegation());
       }
@@ -185,12 +188,14 @@ export default function AdminDelegations() {
   const handleDelete = async () => {
     if (!selectedDelegation) return;
 
+    setSavingKey(selectedDelegation.id);
     const response = await apiDeleteDelegation(selectedDelegation.id);
+    setSavingKey(null);
     setDeleteDialogOpen(false);
     setSelectedDelegation(null);
 
     if (response.ok && response.data?.delegations) {
-      setCanonicalDelegations(response.data.delegations);
+      setSavedDelegations(response.data.delegations);
       toast({
         title: 'Succès',
         description: 'Délégation supprimée avec succès',
@@ -319,13 +324,13 @@ export default function AdminDelegations() {
             Modifiez les délégués régionaux affichés sur le site
           </p>
         </div>
-        <Button className="min-h-[44px] text-base" onClick={openAddDialog}>
+        <Button className="min-h-[44px] text-base" disabled={savingKey !== null} onClick={openAddDialog}>
           <Plus className="h-4 w-4 mr-2" />
           Ajouter une délégation
         </Button>
       </div>
 
-      {delegations.length === 0 ? (
+      {savedDelegations.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center text-muted-foreground">
             Aucune délégation enregistrée
@@ -333,10 +338,10 @@ export default function AdminDelegations() {
         </Card>
       ) : (
         <div className="space-y-4">
-          {delegations.map((delegation) => {
-            const key = getFormKey(delegation);
-            const savedDelegation = savedDelegations.find((item) => item.id === delegation.id);
-            const isDirty = hasDelegationChanged(delegation, savedDelegation);
+          {savedDelegations.map((saved) => {
+            const key = saved.id;
+            const delegation = drafts[key] ?? saved;
+            const isDirty = hasDelegationChanged(delegation, saved);
 
             return (
               <Card key={key}>
@@ -347,12 +352,14 @@ export default function AdminDelegations() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-5">
-                  {renderDelegationFields(delegation, key, (updates) => updateDelegation(key, updates))}
+                  <fieldset disabled={savingKey === key} className="min-w-0">
+                    {renderDelegationFields(delegation, key, (updates) => updateDelegation(saved, updates))}
+                  </fieldset>
 
                   <div className="flex flex-wrap gap-2">
                     <Button
                       className="min-h-[44px]"
-                      disabled={!isDirty || savingKey === key}
+                      disabled={!isDirty || savingKey !== null}
                       onClick={() => saveDelegation(delegation)}
                     >
                       <Save className="h-4 w-4 mr-2" />
@@ -360,9 +367,10 @@ export default function AdminDelegations() {
                     </Button>
                     <Button
                       variant="destructive"
+                      disabled={savingKey !== null}
                       className="min-h-[44px]"
                       onClick={() => {
-                        setSelectedDelegation(delegation as Delegation);
+                        setSelectedDelegation(saved);
                         setDeleteDialogOpen(true);
                       }}
                     >
@@ -377,8 +385,8 @@ export default function AdminDelegations() {
         </div>
       )}
 
-      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
-        <DialogContent className="sm:max-w-2xl">
+      <Dialog open={addDialogOpen} onOpenChange={(open) => { if (!savingKey) setAddDialogOpen(open); }}>
+        <DialogContent className="sm:max-w-2xl max-h-[95dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Ajouter une délégation</DialogTitle>
             <DialogDescription>
@@ -386,13 +394,16 @@ export default function AdminDelegations() {
             </DialogDescription>
           </DialogHeader>
 
-          {renderDelegationFields(newDelegation, 'new-delegation', updateNewDelegation)}
+          <fieldset disabled={savingKey !== null} className="min-w-0">
+            {renderDelegationFields(newDelegation, 'new-delegation', updateNewDelegation)}
+          </fieldset>
 
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
               className="min-h-[44px]"
+              disabled={savingKey !== null}
               onClick={() => setAddDialogOpen(false)}
             >
               Annuler

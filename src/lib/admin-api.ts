@@ -1,3 +1,5 @@
+import type { Congress } from '@/config/congress';
+import type { Association } from '@/config/association';
 import { invalidateGalleryYear } from '@/lib/galleryPrefetch';
 import type { ConcoursItem, ConcoursCategory } from '@/config/concours';
 import type { Delegation } from '@/config/delegations';
@@ -17,6 +19,7 @@ interface ApiResponse<T = unknown> {
   data?: T;
   error?: string;
   details?: string[];
+  writeNotStarted?: boolean;
 }
 
 async function parseResponseBody(response: Response): Promise<unknown> {
@@ -84,12 +87,28 @@ async function adminFetch<T = unknown>(
   }
 
   try {
-    const response = await fetch(path, {
+    const send = () => fetch(path, {
       ...options,
       headers,
       // Admin reads must reflect the preceding mutation, including public list URLs.
       cache: 'no-store',
     });
+
+    let response = await send();
+    // Only our middleware can attest that the handler never ran. An ambiguous
+    // result (including an edge 429) must never replay a non-idempotent write.
+    const photoWrite = (path === '/api/admin/delete-photo' && typeof options.body === 'string')
+      || (path === '/api/admin/upload' && options.body instanceof FormData && options.body.get('type') === 'photo');
+    if (token && photoWrite && options.method === 'POST'
+      && response.status === 429 && !response.redirected
+      && response.headers.get('X-SPAF-Write') === 'not-started'
+      && response.headers.get('Retry-After') === '1') {
+      const started = Date.now();
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      if (token === localStorage.getItem(TOKEN_KEY) && Date.now() - started < 5000) {
+        response = await send();
+      }
+    }
 
     // If 401 Unauthorized, clear token (session expired)
     if (response.status === 401) {
@@ -100,6 +119,8 @@ async function adminFetch<T = unknown>(
 
     return {
       ok: response.ok,
+      writeNotStarted: photoWrite && !response.redirected && response.status === 429
+        && response.headers.get('X-SPAF-Write') === 'not-started',
       data: response.ok ? data : undefined,
       error: !response.ok ? getApiErrorMessage(response, data) : undefined,
       details: !response.ok ? getApiErrorDetails(data) : undefined,
@@ -149,7 +170,15 @@ export async function apiVerify(): Promise<ApiResponse> {
 
 // ===== Document API =====
 
+export function apiUpdateCongress(congress: Congress, etag: string) {
+  return adminFetch<{ congress: Congress }>('/api/admin/congress', {
+    method: 'POST', body: JSON.stringify({ ...congress, etag }),
+  });
+}
+
 export interface DocumentFile {
+  congress?: Congress | null;
+  etag?: string;
   key: string;
   size: number;
   lastModified: string;
@@ -171,12 +200,16 @@ export async function apiListDocuments(): Promise<ApiResponse<DocumentFile[]>> {
 export async function apiUploadDocument(
   file: File,
   filename: string,
-  options?: { coverFile?: File }
+  options?: { coverFile?: File; congress?: Congress }
 ): Promise<ApiResponse> {
   const formData = new FormData();
   formData.append('file', file);
   formData.append('type', 'document');
   formData.append('key', filename); // Use actual filename, not docKey
+  if (options?.congress) {
+    formData.append('congressDate', options.congress.date);
+    formData.append('congressLocation', options.congress.location);
+  }
   if (options?.coverFile) {
     formData.append('cover', options.coverFile);
   }
@@ -210,7 +243,8 @@ export async function apiListPhotos(year: string): Promise<ApiResponse<PhotoFile
   });
 
   // Unwrap photos array from response
-  if (response.ok && response.data) {
+  if (response.ok) {
+    if (!Array.isArray(response.data?.photos)) return { ok: false };
     return { ...response, data: response.data.photos };
   }
   return { ...response, data: [] };
@@ -222,11 +256,12 @@ export async function apiUploadPhoto(file: File, year: string): Promise<ApiRespo
   formData.append('type', 'photo');
   formData.append('key', year);
 
-  const result = await adminFetch('/api/admin/upload', {
+  const result = await adminFetch<{ success?: boolean; ok?: boolean }>('/api/admin/upload', {
     method: 'POST',
     body: formData,
   });
-  if (result.ok) invalidateGalleryYear(Number(year));
+  if (!result.writeNotStarted) invalidateGalleryYear(Number(year));
+  if (result.ok && result.data?.success !== true && result.data?.ok !== true) return { ok: false };
   return result;
 }
 
@@ -314,4 +349,14 @@ export function getToken(): string | null {
 
 export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
+}
+
+export function apiGetAssociation() {
+  return adminFetch<Association>('/api/association');
+}
+
+export function apiSaveAssociation(settings: Association) {
+  return adminFetch<Association>('/api/admin/association', {
+    method: 'POST', body: JSON.stringify(settings),
+  });
 }
